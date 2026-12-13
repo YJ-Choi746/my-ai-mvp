@@ -2,3 +2,6 @@ node_modules
 dist
 *.tsbuildinfo
 .DS_Store
+
+# 외부 앱 리뷰 원본 — 로컬 분석용, 저장소에 올리지 않음
+references/reviews/
