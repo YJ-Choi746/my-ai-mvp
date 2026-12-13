@@ -165,12 +165,14 @@ describe('진단 리포트 본문', () => {
     expect(document.body.textContent).toMatch(/진단 완료 · 출처 \d건 · 기준일/)
   })
 
-  it('[전문가 상담] 은 준비 중 안내만, [다른 건물 진단하기] 는 주소 선택으로 (tasks 2.5)', async () => {
+  it('[전문가 상담] 은 질문 화면(유형 미선택)으로, [다른 건물 진단하기] 는 주소 선택으로 (tasks 2.5 → unknowns-and-question 2.2)', async () => {
     const user = setup()
     await openReport(user)
     await user.click(screen.getByRole('button', { name: '전문가 상담' }))
-    expect(screen.getByRole('status').textContent).toContain('전문가 상담은 곧 열려요.')
+    expect(screen.getByRole('heading', { name: '전문가에게 질문' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: '다음' })).toHaveProperty('disabled', true)
     expect(document.querySelectorAll('input[type=tel], input[type=email]')).toHaveLength(0)
+    await user.click(screen.getByRole('button', { name: '이전 단계로' }))
 
     await user.click(screen.getByRole('button', { name: '다른 건물 진단하기' }))
     expect(screen.getByRole('heading', { name: '주소 확인' })).toBeTruthy()

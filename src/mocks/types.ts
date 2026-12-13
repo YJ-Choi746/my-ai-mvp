@@ -46,11 +46,17 @@ export interface Comp {
   sourceIds: string[]
 }
 
+/** 질문 유형 3종 (US-06) */
+export type QuestionType = '데이터' | '가격·거래' | '세금·법률'
+
+/** 이 진단이 확인하지 못한 것 (US-04) */
 export interface Unknown {
   id: string
   label: string
+  /** 확인하지 못한 이유 1줄 */
   reason: string
-  suggestedType: '데이터' | '가격·거래' | '세금·법률'
+  /** 질문 화면에서 미리 골라 둘 유형 (사용자가 바꿀 수 있음) */
+  suggestedType: QuestionType
 }
 
 export interface Address {

@@ -825,3 +825,163 @@ select {
 .signal-row .signal {
   white-space: nowrap;
 }
+
+/* ── unknowns-and-question ── */
+.unknown {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.q-step {
+  margin: 0;
+  font-weight: 700;
+}
+
+.q-step__num {
+  display: inline-block;
+  padding: 2px var(--space-2);
+  border-radius: 8px;
+  background: var(--bg-inverse);
+  color: var(--text-inverse);
+  font-size: 13px;
+}
+
+.type-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.type-option {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-height: 44px;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.type-option[aria-pressed='true'] {
+  border: 2px solid var(--text-primary);
+  background: var(--bg-group);
+}
+
+.textarea,
+.input {
+  width: 100%;
+  min-height: 48px;
+  padding: var(--space-3);
+  /* 입력란 테두리는 바탕과 3:1 이상 (WCAG 1.4.11) */
+  border: 1px solid var(--text-secondary);
+  border-radius: var(--radius-button);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font: inherit;
+}
+
+.textarea {
+  resize: vertical;
+}
+
+.textarea:focus-visible,
+.input:focus-visible {
+  outline: 2px solid var(--text-primary);
+  outline-offset: 1px;
+}
+
+.input[aria-invalid='true'] {
+  border-color: var(--signal-danger);
+}
+
+.field__meta {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.consent {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+
+.consent__row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.consent__row input {
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+  flex: none;
+}
+
+.consent__detail,
+.sent {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: 14px;
+}
+
+.consent__detail div,
+.sent div {
+  display: flex;
+  gap: var(--space-3);
+}
+
+.consent__detail dt,
+.sent dt {
+  flex: none;
+  width: 6.5em;
+  color: var(--text-secondary);
+}
+
+.consent__detail dd,
+.sent dd {
+  margin: 0;
+}
+
+.answer__badge {
+  padding: 2px var(--space-2);
+  border-radius: 8px;
+  background: var(--bg-surface);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.answer__by {
+  margin: 0;
+}
+
+.reactions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+/* 👍/👎: 회색 카드 위에서도 보이게, 누르는 영역 44×44 이상 */
+.reactions .chip {
+  min-width: 52px;
+  background: var(--bg-surface);
+  border: 1px solid var(--text-secondary);
+  font-size: 18px;
+}
+
+.reactions .chip[aria-pressed='true'] {
+  background: var(--bg-inverse);
+  border-color: var(--bg-inverse);
+}

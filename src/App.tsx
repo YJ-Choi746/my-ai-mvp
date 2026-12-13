@@ -2,18 +2,27 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { DemoPanel } from './components/DemoPanel'
 import { getAddress } from './mocks/addresses'
 import { DiagnoseError, diagnose } from './mocks/diagnose'
+import { submitQuestion } from './mocks/question'
 import type { DiagnosisResult } from './mocks/types'
+import { WAITLIST_EVENT, type SentQuestion } from './question/rules'
 import { AddressScreen } from './screens/AddressScreen'
 import { ConditionScreen } from './screens/ConditionScreen'
 import { ERROR_TEXT, ErrorScreen } from './screens/ErrorScreen'
 import { LoadingScreen } from './screens/LoadingScreen'
+import { QuestionScreen, type QuestionEntry } from './screens/QuestionScreen'
+import { SentScreen } from './screens/SentScreen'
 import { ReportScreen } from './screens/ReportScreen'
 import { SplashScreen } from './screens/SplashScreen'
 import { DemoProvider, useDemo } from './state/DemoContext'
+import { trackEvent } from './state/events'
+import { QuestionProvider, useQuestion } from './state/QuestionContext'
 import { useSingleFlight } from './state/useSingleFlight'
 
 /** 화면 전환은 상태 값으로 처리 (app-shell design 결정 2: 라우터 없음) */
 type Screen = 'splash' | 'conditions' | 'address' | 'diagnosis'
+
+/** 리포트 위에 열리는 질문 흐름 (unknowns-and-question) */
+type ReportView = { kind: 'report' } | { kind: 'ask'; entry: QuestionEntry } | { kind: 'sent'; already: boolean }
 
 type Phase =
   | { kind: 'loading'; step: number }
@@ -33,10 +42,12 @@ export default function App() {
 
   return (
     <DemoProvider onSampleFilled={onSampleFilled}>
-      <div className={`app app--${screen}`}>
-        <Flow screen={screen} setScreen={setScreen} />
-        <DemoPanel />
-      </div>
+      <QuestionProvider>
+        <div className={`app app--${screen}`}>
+          <Flow screen={screen} setScreen={setScreen} />
+          <DemoPanel />
+        </div>
+      </QuestionProvider>
     </DemoProvider>
   )
 }
@@ -67,13 +78,23 @@ function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
 
 function Flow({ screen, setScreen }: { screen: Screen; setScreen: (s: Screen) => void }) {
   const { draft, setDraft, failNext } = useDemo()
+  const question = useQuestion()
   const [phase, setPhase] = useState<Phase>({ kind: 'loading', step: 0 })
+  const [view, setView] = useState<ReportView>({ kind: 'report' })
+
+  // 화면이 바뀌면 맨 위부터 보이게
+  useEffect(() => {
+    document.documentElement.scrollTop = 0
+  }, [screen, view.kind])
   // 이전 진단의 늦은 응답이 새 화면을 덮지 않도록 실행 번호로 구분
   const runId = useRef(0)
 
   const startDiagnosis = useCallback(async () => {
     if (!draft.addressId) return
     const id = ++runId.current
+    // 새 진단 = 새 무료 질문 1개
+    question.reset()
+    setView({ kind: 'report' })
     setScreen('diagnosis')
     setPhase({ kind: 'loading', step: 0 })
     try {
@@ -90,7 +111,7 @@ function Flow({ screen, setScreen }: { screen: Screen; setScreen: (s: Screen) =>
     } catch (e) {
       if (id === runId.current) setPhase({ kind: 'error', message: errorMessage(e) })
     }
-  }, [draft.addressId, failNext, setScreen])
+  }, [draft.addressId, failNext, setScreen, question.reset])
 
   const [run, pending] = useSingleFlight(startDiagnosis)
 
@@ -106,6 +127,23 @@ function Flow({ screen, setScreen }: { screen: Screen; setScreen: (s: Screen) =>
     const t = setTimeout(openReport, AUTO_OPEN_MS)
     return () => clearTimeout(t)
   }, [doneNotOpened, openReport])
+
+  const ask = (entry: QuestionEntry) => {
+    // 진단 1건당 무료 질문 1개
+    setView(question.sent ? { kind: 'sent', already: true } : { kind: 'ask', entry })
+  }
+
+  const sendQuestion = async (q: SentQuestion) => {
+    const accepted = await submitQuestion(q, { fail: failNext })
+    question.setSent(accepted)
+    setView({ kind: 'sent', already: false })
+  }
+
+  const waitlist = () => {
+    if (question.waitlisted || !question.sent) return
+    trackEvent(WAITLIST_EVENT, { questionType: question.sent.type })
+    question.setWaitlisted()
+  }
 
   const anotherAddress = () => {
     runId.current++
@@ -134,6 +172,23 @@ function Flow({ screen, setScreen }: { screen: Screen; setScreen: (s: Screen) =>
         )
       }
       if (phase.kind === 'done' && phase.opened && address) {
+        const backToReport = () => setView({ kind: 'report' })
+        if (view.kind === 'ask') {
+          return <QuestionScreen entry={view.entry} onClose={backToReport} onSubmit={sendQuestion} />
+        }
+        if (view.kind === 'sent' && question.sent) {
+          return (
+            <SentScreen
+              sent={question.sent}
+              already={view.already}
+              result={phase.result}
+              answerArrived={question.answerArrived}
+              waitlisted={question.waitlisted}
+              onWaitlist={waitlist}
+              onClose={backToReport}
+            />
+          )
+        }
         return (
           <ReportScreen
             result={phase.result}
@@ -143,6 +198,7 @@ function Flow({ screen, setScreen }: { screen: Screen; setScreen: (s: Screen) =>
             onRegenerate={() => void run()}
             regenerating={pending}
             onAnotherAddress={anotherAddress}
+            onAsk={ask}
           />
         )
       }

@@ -135,14 +135,15 @@ describe('데이터 부족 리포트 화면 (시나리오 ② 성수이로)', ()
     expect(list.compareDocumentPosition(btn) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
-  it('매니저 요청은 선택: 안내 문구, 준비 중 안내만, "반드시"·"확인 필요" 없음 (tasks 2.2)', async () => {
+  it('매니저 요청은 선택: 안내 문구, "반드시"·"확인 필요" 없음, 누르면 데이터 유형이 골라진 질문 화면 (tasks 2.2)', async () => {
     const user = setup()
     await openReportFor(user, '성수이로')
     expect(screen.getByText(MANAGER_GUIDE)).toBeTruthy()
-    await user.click(screen.getByRole('button', { name: '매니저에게 무료로 물어보기' }))
-    expect(screen.getByRole('status').textContent).toContain('매니저 질문은 곧 열려요.')
-    expect(document.querySelectorAll('input[type=tel], input[type=email]')).toHaveLength(0)
     expect(document.body.textContent).not.toMatch(/반드시|확인 필요/)
+    await user.click(screen.getByRole('button', { name: '매니저에게 무료로 물어보기' }))
+    expect(screen.getByRole('heading', { name: '전문가에게 질문' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /^데이터/ }).getAttribute('aria-pressed')).toBe('true')
+    await user.click(screen.getByRole('button', { name: '이전 단계로' }))
 
     // 요청 없이 계속
     await user.click(screen.getByRole('button', { name: '다른 건물 진단하기' }))

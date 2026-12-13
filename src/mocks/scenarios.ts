@@ -1,4 +1,4 @@
-import type { DiagnosisResult, ScenarioId, Source } from './types'
+import type { DiagnosisResult, ScenarioId, Source, Unknown } from './types'
 
 /**
  * 한국어 Mock 진단 시나리오 3종. 수치는 모두 시연용 가상 값이며 출처명은 실제 공공 자료 이름을 빌려 쓴다.
@@ -13,6 +13,32 @@ const PURCHASE_QUESTIONS = [
   '내부 하자나 최근 수선 이력이 있나요?',
   '주변에 예정된 개발 계획이 있나요?',
 ]
+
+/** 이 진단이 모르는 것 — Notion US-04 예시 (매입 기준) */
+const UNKNOWN_TENANT: Unknown = {
+  id: 'u-tenant',
+  label: '임차인 계약 조건',
+  reason: '임대차 계약서는 공개 자료가 아니라 확인하지 못했어요.',
+  suggestedType: '데이터',
+}
+const UNKNOWN_DEFECT: Unknown = {
+  id: 'u-defect',
+  label: '내부 하자·수선 이력',
+  reason: '건물 내부 상태는 공개 자료에 나오지 않아요.',
+  suggestedType: '데이터',
+}
+const UNKNOWN_DEV: Unknown = {
+  id: 'u-dev',
+  label: '주변 개발 계획',
+  reason: '확정 전 개발 계획은 공개 자료로 알 수 없어요.',
+  suggestedType: '가격·거래',
+}
+const UNKNOWN_TAX: Unknown = {
+  id: 'u-tax',
+  label: '취득세·보유세 부담',
+  reason: '세금은 사는 사람의 상황에 따라 달라 계산하지 않았어요.',
+  suggestedType: '세금·법률',
+}
 
 const SRC: Record<string, Source> = {
   molit: { id: 'molit', name: '국토교통부 실거래가 공개시스템', asOf: AS_OF },
@@ -66,7 +92,7 @@ const S1: Omit<DiagnosisResult, 'addressId'> = {
     { id: 'c4', buildingType: '꼬마빌딩', dealDate: '2025-06', amount: 37.8, distanceM: 470, sourceIds: ['molit'] },
   ],
   similarBuildings: [],
-  unknowns: [],
+  unknowns: [UNKNOWN_TENANT, UNKNOWN_DEFECT, UNKNOWN_DEV, UNKNOWN_TAX],
   unavailable: [],
   questions: PURCHASE_QUESTIONS,
   sources: [SRC.molit, SRC.registry, SRC.landuse],
@@ -105,7 +131,16 @@ const S2: Omit<DiagnosisResult, 'addressId'> = {
     { id: 's2', buildingType: '상가건물', dealDate: '2026-02', amount: 29.8, distanceM: 1100, sourceIds: ['molit'] },
     { id: 's3', buildingType: '꼬마빌딩', dealDate: '2025-10', amount: 35, distanceM: 1300, sourceIds: ['molit'] },
   ],
-  unknowns: [],
+  unknowns: [
+    {
+      id: 'u-nodeal',
+      label: '최근 거래가 없었던 이유',
+      reason: '거래가 적어 공개 자료만으로는 이유를 알 수 없어요.',
+      suggestedType: '가격·거래',
+    },
+    UNKNOWN_TENANT,
+    UNKNOWN_DEFECT,
+  ],
   unavailable: ['이 건물과 비교할 수 있는 면적·거래 시점의 거래 사례', '최근 임대 시세와 공실 기간', '현재 임대차 계약 조건의 적정성'],
   questions: [
     '최근 이 건물이나 주변에서 거래가 없었던 이유가 있나요?',

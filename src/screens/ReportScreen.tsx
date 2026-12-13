@@ -1,14 +1,13 @@
 import { useCallback, useId, useMemo, useState } from 'react'
-import { Notice } from '../components/Layout'
 import { ActionButton } from '../components/States'
 import { reloadRiskItem } from '../mocks/diagnose'
 import type { Address, BuildingType, Comp, DiagnosisResult, RiskItem, Source } from '../mocks/types'
+import type { QuestionEntry } from './QuestionScreen'
 import {
   AI_FAIL_TEXT,
   DISCLAIMER,
   LOAD_FAILED_TEXT,
   MANAGER_GUIDE,
-  MANAGER_NOTICE,
   RANGE_NOTE,
   SHORTAGE_NOT_SAFE,
   SHORTAGE_REASON,
@@ -27,8 +26,6 @@ import {
  * Figma Hi-fi D0-3 249:1187 구성. Figma 에 없는 출처 라벨·비교 거래·근거 보기·고지를 추가함.
  * 제외: 매물 저장(Change 7), 이 진단이 모르는 것(Change 5), 공유(Change 6)
  */
-export const CONSULT_NOTICE = '전문가 상담은 곧 열려요.'
-
 export function ReportScreen({
   result,
   address,
@@ -37,6 +34,7 @@ export function ReportScreen({
   onRegenerate,
   regenerating,
   onAnotherAddress,
+  onAsk,
 }: {
   result: DiagnosisResult
   address: Address
@@ -45,6 +43,8 @@ export function ReportScreen({
   onRegenerate: () => void
   regenerating: boolean
   onAnotherAddress: () => void
+  /** 질문 화면 열기 (미확인 항목 · 매니저 버튼 · 전문가 상담) */
+  onAsk: (entry: QuestionEntry) => void
 }) {
   // [다시 불러오기] 로 성공한 리스크 항목 (data-shortage "일부 자료를 못 불러온 항목")
   const [reloaded, setReloaded] = useState<Record<string, RiskItem>>({})
@@ -54,8 +54,6 @@ export function ReportScreen({
     [result, reloaded],
   )
   const v = useMemo(() => buildReportView(merged), [merged])
-  const [consultNotice, setConsultNotice] = useState(false)
-  const [managerNotice, setManagerNotice] = useState(false)
 
   const reload = useCallback(
     async (itemId: string) => {
@@ -223,10 +221,9 @@ export function ReportScreen({
             <p className="text-secondary" style={{ margin: 0 }}>
               {MANAGER_GUIDE}
             </p>
-            <ActionButton variant="secondary" onClick={() => setManagerNotice(true)}>
+            <ActionButton variant="secondary" onClick={() => onAsk({ label: null, type: '데이터' })}>
               매니저에게 무료로 물어보기
             </ActionButton>
-            {managerNotice && <Notice>{MANAGER_NOTICE}</Notice>}
           </section>
         )}
 
@@ -242,6 +239,29 @@ export function ReportScreen({
           </ol>
         </section>
 
+        {/* 이 진단이 모르는 것 — 고지 위 (US-04) */}
+        {result.unknowns.length > 0 && (
+          <section className="card card--group report__section" aria-labelledby="unknown-title">
+            <h2 id="unknown-title" className="report__h2">
+              이 진단이 모르는 것
+            </h2>
+            <ul className="risk-list" aria-label="이 진단이 모르는 것">
+              {result.unknowns.map((u) => (
+                <li key={u.id} className="risk unknown">
+                  <strong>{u.label}</strong>
+                  <p className="risk__summary text-secondary">{u.reason}</p>
+                  <ActionButton
+                    variant="secondary"
+                    onClick={() => onAsk({ label: u.label, type: u.suggestedType })}
+                  >
+                    전문가에게 질문
+                  </ActionButton>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
         <footer className="report__foot">
           <p className="caption" style={{ margin: 0 }}>
             출처: {v.sourcesUsed.map((s) => s.name).join(' · ')}
@@ -249,12 +269,11 @@ export function ReportScreen({
           <p className="disclaimer">{DISCLAIMER}</p>
         </footer>
 
-        {consultNotice && <Notice>{CONSULT_NOTICE}</Notice>}
         <div className="sheet__footer report__actions">
           <ActionButton variant="secondary" onClick={onAnotherAddress}>
             다른 건물 진단하기
           </ActionButton>
-          <ActionButton onClick={() => setConsultNotice(true)}>전문가 상담</ActionButton>
+          <ActionButton onClick={() => onAsk({ label: null, type: null })}>전문가 상담</ActionButton>
         </div>
       </main>
     </>
