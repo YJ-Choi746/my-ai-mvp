@@ -1,0 +1,49 @@
+import { useState } from 'react'
+import { useDemo } from '../state/DemoContext'
+
+/**
+ * 발표 시연 컨트롤. 화면 맨 아래에 접을 수 있게 두어 사용자 흐름을 가리지 않는다.
+ * (app-shell 요구사항: 예시 데이터 채우기 · 오류 Fallback 체험 토글 · 시연 컨트롤은 흐름을 가리지 않음)
+ */
+export function DemoPanel() {
+  const { fillSample, failNext, setFailNext } = useDemo()
+  const [open, setOpen] = useState(true)
+
+  return (
+    <aside className="demo" aria-label="시연용 컨트롤">
+      <div className="demo__head">
+        <span className="demo__label">시연용</span>
+        <button
+          type="button"
+          className="btn btn--ghost"
+          aria-expanded={open}
+          aria-controls="demo-body"
+          onClick={() => setOpen((v) => !v)}
+        >
+          {open ? '접기' : '펼치기'}
+        </button>
+      </div>
+      {open && (
+        <div className="demo__body" id="demo-body">
+          <button type="button" className="btn btn--secondary" onClick={fillSample}>
+            예시 데이터 채우기
+          </button>
+          <label className="demo__toggle">
+            <span>
+              오류 Fallback 체험
+              <span className="caption" style={{ display: 'block' }}>
+                켜 두면 진단이 AI 설명 실패로 처리돼요
+              </span>
+            </span>
+            <input
+              type="checkbox"
+              role="switch"
+              checked={failNext}
+              onChange={(e) => setFailNext(e.target.checked)}
+            />
+          </label>
+        </div>
+      )}
+    </aside>
+  )
+}

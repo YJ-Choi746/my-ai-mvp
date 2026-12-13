@@ -1,0 +1,92 @@
+/**
+ * Mock 진단 데이터 모양 — Notion Day 10 AI 기능 명세 ① 입력(risk_items[], price_range, comps[], unknowns[])을 따른다.
+ * 실제 API 로 바꿀 때 화면 코드는 이 타입만 보도록 한다.
+ */
+
+export type ScenarioId = 'S1_ENOUGH' | 'S2_SHORTAGE' | 'S3_AI_FAIL'
+
+export type DealType = '매매' | '전세' | '월세'
+export type BuildingType = '꼬마빌딩' | '상가건물' | '업무용'
+
+/** 모든 수치·문장은 출처를 하나 이상 가진다 (NFR-04) */
+export interface Source {
+  id: string
+  name: string
+  /** 기준일 YYYY-MM */
+  asOf: string
+}
+
+export type Signal = 'safe' | 'caution' | 'danger' | 'hold'
+
+export interface RiskItem {
+  id: string
+  label: string
+  signal: Signal
+  summary: string
+  sourceIds: string[]
+}
+
+export interface PriceRange {
+  /** 억 원 */
+  min: number
+  max: number
+  sourceIds: string[]
+}
+
+export interface Comp {
+  id: string
+  buildingType: BuildingType
+  /** YYYY-MM */
+  dealDate: string
+  /** 억 원 */
+  amount: number
+  distanceM: number
+  sourceIds: string[]
+}
+
+export interface Unknown {
+  id: string
+  label: string
+  reason: string
+  suggestedType: '데이터' | '가격·거래' | '세금·법률'
+}
+
+export interface Address {
+  id: string
+  road: string
+  jibun: string
+  buildingName: string
+  district: string
+  inBeta: boolean
+  /** 베타 지역 밖 주소는 시나리오가 없다 */
+  scenario: ScenarioId | null
+}
+
+export interface DiagnosisResult {
+  scenario: ScenarioId
+  addressId: string
+  signal: Signal
+  /** AI 가 만든 쉬운 요약. AI 설명 실패 시 null → 규칙 결과로 표시 (NFR-09) */
+  aiSummary: string | null
+  /** 규칙 엔진 템플릿 문장 (항상 있음) */
+  ruleSummary: string
+  riskItems: RiskItem[]
+  /** 비교 거래 2건 이하이면 null (US-03) */
+  priceRange: PriceRange | null
+  comps: Comp[]
+  /** 데이터 부족 시 보여 줄 비슷한 건물 거래 */
+  similarBuildings: Comp[]
+  unknowns: Unknown[]
+  sources: Source[]
+}
+
+export interface DiagnoseOptions {
+  /** [오류 Fallback 체험] 토글 — AI 설명 실패로 처리 */
+  forceAiFailure?: boolean
+  /** 단계가 바뀔 때마다 호출 (0: 주소 확인, 1: 분석 중, 2: 리포트) */
+  onStep?: (step: number) => void
+  /** 단계당 지연(ms). 기본 1000 (합계 약 3초). 테스트에서는 0 */
+  stepMs?: number
+}
+
+export const DIAGNOSIS_STEPS = ['주소 확인', '분석 중', '리포트'] as const

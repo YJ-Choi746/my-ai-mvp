@@ -1,0 +1,287 @@
+@import './tokens.css';
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  /* 440px 바깥 영역 배경 */
+  background: var(--bg-group);
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  font-size: var(--fs-body);
+  line-height: var(--line-height);
+  letter-spacing: 0;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+/* ── 앱 틀: 최대 440px 가운데 카드 ── */
+.app {
+  position: relative;
+  width: 100%;
+  max-width: var(--app-max-width);
+  min-height: 100dvh;
+  margin: 0 auto;
+  background: var(--brand-yellow);
+  display: flex;
+  flex-direction: column;
+  overflow-x: hidden;
+}
+
+.app__top {
+  padding: var(--space-6) var(--space-5) var(--space-5);
+  color: var(--text-primary);
+}
+
+.app__logo {
+  font-family: var(--font-logo);
+  font-weight: 600;
+  font-size: var(--fs-title);
+  margin: 0;
+}
+
+.app__sheet {
+  flex: 1;
+  background: var(--bg-surface);
+  border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+  padding: var(--space-6) var(--space-5) var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+/* ── 공통 텍스트 ── */
+.headline {
+  font-size: var(--fs-headline);
+  font-weight: 700;
+  margin: 0;
+}
+
+.title {
+  font-size: var(--fs-title);
+  font-weight: 700;
+  margin: 0;
+}
+
+.text-secondary {
+  color: var(--text-secondary);
+}
+
+.on-yellow-sub {
+  color: var(--text-on-yellow-sub);
+}
+
+.caption {
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
+}
+
+/* ── 카드 ── */
+.card {
+  background: var(--bg-surface);
+  border-radius: var(--radius-card);
+  padding: var(--space-5);
+}
+
+.card--group {
+  background: var(--bg-group);
+}
+
+.card--on-yellow {
+  box-shadow: var(--shadow-card);
+}
+
+/* ── 버튼 ── */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 52px;
+  width: 100%;
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--radius-button);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btn--primary {
+  background: var(--bg-inverse);
+  color: var(--text-inverse);
+}
+
+.btn--secondary {
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  border: 1px solid var(--line);
+}
+
+.btn--ghost {
+  background: transparent;
+  color: var(--text-primary);
+  min-height: 44px;
+  width: auto;
+  text-decoration: underline;
+}
+
+.btn:disabled,
+.btn[aria-disabled='true'] {
+  /* 그룹 회색 + Secondary 글자 = 대비 5.06:1 (--line 바탕이면 4.39:1 이라 쓰지 않음) */
+  background: var(--bg-group);
+  color: var(--text-secondary);
+  border: 1px solid var(--line);
+  cursor: not-allowed;
+}
+
+.btn:focus-visible {
+  outline: 3px solid var(--text-primary);
+  outline-offset: 2px;
+}
+
+/* ── 신호등 칩 ── */
+.signal {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 2px var(--space-3);
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.signal--safe { color: var(--signal-safe); background: var(--signal-safe-bg); }
+.signal--caution { color: var(--signal-caution); background: var(--signal-caution-bg); }
+.signal--danger { color: var(--signal-danger); background: var(--signal-danger-bg); }
+.signal--hold { color: var(--signal-hold); background: var(--signal-hold-bg); }
+
+/* ── 5대 상태 ── */
+.state {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.steps__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--text-secondary);
+}
+
+.steps__item--active {
+  color: var(--text-primary);
+  font-weight: 700;
+}
+
+.steps__item--done {
+  color: var(--text-primary);
+}
+
+.steps__mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--bg-group);
+  font-size: 13px;
+}
+
+.steps__item--done .steps__mark {
+  background: var(--bg-inverse);
+  color: var(--text-inverse);
+}
+
+.error-text {
+  color: var(--error);
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+  margin: 0;
+}
+
+/* ── 시연 영역 ── */
+.demo {
+  position: sticky;
+  bottom: 0;
+  background: var(--bg-surface);
+  border-top: 1px solid var(--line);
+  padding: var(--space-3) var(--space-5);
+  font-size: 14px;
+}
+
+.demo__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.demo__label {
+  display: inline-block;
+  padding: 0 var(--space-2);
+  border-radius: 6px;
+  background: var(--brand-yellow-pale);
+  color: var(--text-primary);
+  font-weight: 700;
+  font-size: var(--fs-caption);
+}
+
+.demo__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.demo__toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 44px;
+}
+
+.demo__toggle input {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--bg-inverse);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
