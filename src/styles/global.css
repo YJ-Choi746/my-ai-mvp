@@ -795,3 +795,33 @@ select {
   grid-template-columns: 1fr 1fr;
   gap: var(--space-2);
 }
+
+/* ── data-shortage ── */
+.shortage-reason {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.bullets {
+  margin: 0;
+  padding-left: 1.2em;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.manager {
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+}
+
+/* 신호등 줄: 4칸(판단 보류 포함)이어도 칩 안 글자가 끊기지 않게 */
+.signal-row {
+  flex-wrap: wrap;
+}
+
+.signal-row .signal {
+  white-space: nowrap;
+}

@@ -24,6 +24,8 @@ export const ADDRESSES: Address[] = [
     district: '강남구',
     inBeta: true,
     scenario: 'S1_ENOUGH',
+    // 시연용: 건축물대장 일부 실패 (data-shortage "일부 자료를 못 불러온 항목")
+    registryFails: true,
   },
   {
     id: 'A3',

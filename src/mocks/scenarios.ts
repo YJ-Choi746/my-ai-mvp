@@ -67,6 +67,7 @@ const S1: Omit<DiagnosisResult, 'addressId'> = {
   ],
   similarBuildings: [],
   unknowns: [],
+  unavailable: [],
   questions: PURCHASE_QUESTIONS,
   sources: [SRC.molit, SRC.registry, SRC.landuse],
 }
@@ -105,6 +106,7 @@ const S2: Omit<DiagnosisResult, 'addressId'> = {
     { id: 's3', buildingType: '꼬마빌딩', dealDate: '2025-10', amount: 35, distanceM: 1300, sourceIds: ['molit'] },
   ],
   unknowns: [],
+  unavailable: ['이 건물과 비교할 수 있는 면적·거래 시점의 거래 사례', '최근 임대 시세와 공실 기간', '현재 임대차 계약 조건의 적정성'],
   questions: [
     '최근 이 건물이나 주변에서 거래가 없었던 이유가 있나요?',
     '현재 공실과 임차인 구성은 어떻게 되나요?',

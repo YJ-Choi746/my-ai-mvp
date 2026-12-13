@@ -1,13 +1,20 @@
-import { useId, useMemo, useState } from 'react'
+import { useCallback, useId, useMemo, useState } from 'react'
 import { Notice } from '../components/Layout'
 import { ActionButton } from '../components/States'
-import type { Address, BuildingType, DiagnosisResult, Source } from '../mocks/types'
+import { reloadRiskItem } from '../mocks/diagnose'
+import type { Address, BuildingType, Comp, DiagnosisResult, RiskItem, Source } from '../mocks/types'
 import {
   AI_FAIL_TEXT,
   DISCLAIMER,
+  LOAD_FAILED_TEXT,
+  MANAGER_GUIDE,
+  MANAGER_NOTICE,
   RANGE_NOTE,
+  SHORTAGE_NOT_SAFE,
+  SHORTAGE_REASON,
   SIGNALS,
   SIGNAL_TEXT,
+  SIMILAR_NOTE,
   buildReportView,
   formatAsOf,
   formatDistance,
@@ -39,8 +46,30 @@ export function ReportScreen({
   regenerating: boolean
   onAnotherAddress: () => void
 }) {
-  const v = useMemo(() => buildReportView(result), [result])
+  // [다시 불러오기] 로 성공한 리스크 항목 (data-shortage "일부 자료를 못 불러온 항목")
+  const [reloaded, setReloaded] = useState<Record<string, RiskItem>>({})
+  const [reloading, setReloading] = useState<Record<string, boolean>>({})
+  const merged = useMemo(
+    () => ({ ...result, riskItems: result.riskItems.map((r) => reloaded[r.id] ?? r) }),
+    [result, reloaded],
+  )
+  const v = useMemo(() => buildReportView(merged), [merged])
   const [consultNotice, setConsultNotice] = useState(false)
+  const [managerNotice, setManagerNotice] = useState(false)
+
+  const reload = useCallback(
+    async (itemId: string) => {
+      if (reloading[itemId]) return
+      setReloading((s) => ({ ...s, [itemId]: true }))
+      try {
+        const item = await reloadRiskItem(address.id, itemId)
+        setReloaded((s) => ({ ...s, [itemId]: item }))
+      } finally {
+        setReloading((s) => ({ ...s, [itemId]: false }))
+      }
+    },
+    [address.id, reloading],
+  )
 
   return (
     <>
@@ -68,6 +97,11 @@ export function ReportScreen({
             종합 판단 <span className={`signal signal--${v.signal}`}>{SIGNAL_TEXT[v.signal]}</span>
           </h2>
           <ul className="signal-row" aria-label="신호등 등급">
+            {v.signal === 'hold' && (
+              <li className="signal signal--hold" aria-current="true">
+                {SIGNAL_TEXT.hold}
+              </li>
+            )}
             {SIGNALS.map((s) => {
               const current = s.key === v.signal
               return (
@@ -81,7 +115,17 @@ export function ReportScreen({
               )
             })}
           </ul>
-          {v.summary ? (
+          {v.shortage && (
+            <div className="shortage-reason">
+              <p className="report__summary">
+                <strong>{SHORTAGE_REASON}</strong>
+              </p>
+              <p className="text-secondary" style={{ margin: 0 }}>
+                {SHORTAGE_NOT_SAFE}
+              </p>
+            </div>
+          )}
+          {v.shortage ? null : v.summary ? (
             <p className="report__summary">{v.summary}</p>
           ) : (
             <div className="fallback" role="alert">
@@ -102,6 +146,20 @@ export function ReportScreen({
           )}
         </section>
 
+        {/* 지금 확인할 수 없는 항목 (데이터 부족) */}
+        {v.shortage && (
+          <section className="card card--group report__section" aria-labelledby="na-title">
+            <h2 id="na-title" className="report__h2">
+              지금 확인할 수 없는 항목
+            </h2>
+            <ul className="bullets">
+              {v.unavailable.map((u) => (
+                <li key={u}>{u}</li>
+              ))}
+            </ul>
+          </section>
+        )}
+
         {/* 리스크 항목 */}
         <section className="report__section" aria-labelledby="risk-title">
           <h2 id="risk-title" className="report__h2">
@@ -109,7 +167,16 @@ export function ReportScreen({
           </h2>
           <ul className="risk-list">
             {v.risks.map((r) => (
-              <RiskRow key={r.id} label={r.label} signal={r.signal} summary={r.summary} sources={r.sources} />
+              <RiskRow
+                key={r.id}
+                label={r.label}
+                signal={r.signal}
+                summary={r.summary}
+                sources={r.sources}
+                loadFailed={r.loadFailed === true}
+                reloading={reloading[r.id] === true}
+                onReload={() => void reload(r.id)}
+              />
             ))}
           </ul>
         </section>
@@ -129,17 +196,37 @@ export function ReportScreen({
             <h3 className="report__h3">비교 거래 {v.comps.length}건</h3>
             <ol className="comps" aria-label="비교 거래">
               {v.comps.map((c) => (
-                <li key={c.id} className="comp" data-price="comp">
-                  <div className="comp__main">
-                    <strong>{formatEok(c.amount)}</strong>
-                    <span className="text-secondary">
-                      {c.buildingType} · {formatAsOf(c.dealDate)} 거래 · {formatDistance(c.distanceM)} 거리
-                    </span>
-                  </div>
-                  <span className="caption">출처: {c.sources.map((s) => s.name).join(', ')}</span>
-                </li>
+                <CompItem key={c.id} comp={c} kind="comp" />
               ))}
             </ol>
+          </section>
+        )}
+
+        {/* 비슷한 건물 3곳 → 그 아래 선택형 매니저 요청 (Day 08 UT 개선 #2 배치) */}
+        {v.shortage && v.similar.length > 0 && (
+          <section className="card card--group report__section" aria-labelledby="sim-title">
+            <h2 id="sim-title" className="report__h2">
+              비슷한 건물 {v.similar.length}곳의 거래
+            </h2>
+            <p className="caption" style={{ margin: 0 }}>
+              {SIMILAR_NOTE}
+            </p>
+            <ol className="comps" aria-label="비슷한 건물 거래">
+              {v.similar.map((c) => (
+                <CompItem key={c.id} comp={c} kind="similar" />
+              ))}
+            </ol>
+          </section>
+        )}
+        {v.shortage && (
+          <section className="report__section manager" aria-label="매니저에게 물어보기">
+            <p className="text-secondary" style={{ margin: 0 }}>
+              {MANAGER_GUIDE}
+            </p>
+            <ActionButton variant="secondary" onClick={() => setManagerNotice(true)}>
+              매니저에게 무료로 물어보기
+            </ActionButton>
+            {managerNotice && <Notice>{MANAGER_NOTICE}</Notice>}
           </section>
         )}
 
@@ -174,19 +261,56 @@ export function ReportScreen({
   )
 }
 
+function CompItem({ comp: c, kind }: { comp: Comp & { sources: Source[] }; kind: 'comp' | 'similar' }) {
+  return (
+    <li className="comp" data-price={kind}>
+      <div className="comp__main">
+        <strong>{formatEok(c.amount)}</strong>
+        <span className="text-secondary">
+          {c.buildingType} · {formatAsOf(c.dealDate)} 거래 · {formatDistance(c.distanceM)} 거리
+        </span>
+      </div>
+      <span className="caption">출처: {c.sources.map((s) => s.name).join(', ')}</span>
+    </li>
+  )
+}
+
 function RiskRow({
   label,
   signal,
   summary,
   sources,
+  loadFailed,
+  reloading,
+  onReload,
 }: {
   label: string
   signal: DiagnosisResult['signal']
   summary: string
   sources: Source[]
+  loadFailed: boolean
+  reloading: boolean
+  onReload: () => void
 }) {
   const [open, setOpen] = useState(false)
   const id = useId()
+  if (loadFailed) {
+    return (
+      <li className="risk">
+        <div className="risk__head">
+          <strong>{label}</strong>
+          <span className="signal signal--hold">○ 확인 불가</span>
+        </div>
+        <p className="error-text risk__summary">
+          <span aria-hidden="true">⚠</span>
+          <span>{LOAD_FAILED_TEXT}</span>
+        </p>
+        <ActionButton variant="secondary" onClick={onReload} pending={reloading} pendingLabel="불러오는 중">
+          다시 불러오기
+        </ActionButton>
+      </li>
+    )
+  }
   return (
     <li className="risk">
       <div className="risk__head">

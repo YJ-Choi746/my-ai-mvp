@@ -24,6 +24,8 @@ export interface RiskItem {
   signal: Signal
   summary: string
   sourceIds: string[]
+  /** 이 항목의 자료(예: 건축물대장)를 불러오지 못함 → "○ 확인 불가" + [다시 불러오기] */
+  loadFailed?: boolean
 }
 
 export interface PriceRange {
@@ -60,6 +62,8 @@ export interface Address {
   inBeta: boolean
   /** 베타 지역 밖 주소는 시나리오가 없다 */
   scenario: ScenarioId | null
+  /** 시연용: 이 주소는 처음 진단할 때 건축물대장을 불러오지 못한다 */
+  registryFails?: boolean
 }
 
 export interface DiagnosisResult {
@@ -77,6 +81,8 @@ export interface DiagnosisResult {
   /** 데이터 부족 시 보여 줄 비슷한 건물 거래 */
   similarBuildings: Comp[]
   unknowns: Unknown[]
+  /** 데이터 부족 시 "지금 확인할 수 없는 항목" */
+  unavailable: string[]
   /** 매입 상담에서 확인할 질문 3가지 */
   questions: string[]
   sources: Source[]

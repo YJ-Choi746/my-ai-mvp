@@ -41,5 +41,20 @@ export async function diagnose(addressId: string, options: DiagnoseOptions = {})
     result.aiSummary = null
     result.scenario = 'S3_AI_FAIL'
   }
+  if (address.registryFails) {
+    for (const item of result.riskItems) if (item.sourceIds.includes('registry')) item.loadFailed = true
+  }
   return result
+}
+
+/**
+ * 못 불러온 리스크 항목을 다시 불러온다 (Mock: 0.8초 뒤 항상 성공).
+ * 반환값은 원래 시나리오의 그 항목 (loadFailed 없음).
+ */
+export async function reloadRiskItem(addressId: string, itemId: string, delayMs = 800) {
+  await wait(delayMs)
+  const address = getAddress(addressId)
+  const item = address?.scenario ? SCENARIOS[address.scenario].riskItems.find((r) => r.id === itemId) : undefined
+  if (!item) throw new DiagnoseError('NOT_FOUND', '항목을 찾지 못했어요.')
+  return structuredClone(item)
 }

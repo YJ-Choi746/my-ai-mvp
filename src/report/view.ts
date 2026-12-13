@@ -1,3 +1,4 @@
+import { MIN_COMPS } from '../mocks/scenarios'
 import type { Comp, DiagnosisResult, RiskItem, Signal, Source } from '../mocks/types'
 
 /**
@@ -25,13 +26,30 @@ export const DISCLAIMER = '이 리포트는 감정평가가 아닌 참고 정보
 export const AI_FAIL_TEXT = '쉬운 설명을 만들지 못했어요. 원문 자료를 함께 보여 드려요.'
 export const RANGE_NOTE = '실거래와 건물 조건에 따라 차이가 있어요.'
 
+/* data-shortage 문구 (Day 08 UT 개선 #2) */
+export const SHORTAGE_REASON = '최근 거래가 적어 가격 범위를 계산하지 못했어요.'
+export const SHORTAGE_NOT_SAFE = '데이터가 부족하다고 해서 안전한 건물이라는 뜻은 아니에요.'
+export const SIMILAR_NOTE = '비슷한 건물의 실제 거래예요. 이 건물의 가격이 아니에요.'
+export const MANAGER_GUIDE = '비슷한 건물 3곳은 위에서 볼 수 있고, 매니저 확인은 원할 때만 무료로 요청하면 돼요.'
+export const MANAGER_NOTICE = '매니저 질문은 곧 열려요.'
+export const LOAD_FAILED_TEXT = '건축물 정보를 불러오지 못했어요.'
+/** 데이터 부족인데 Mock 에 항목이 없을 때 보여 줄 기본 목록 (최소 2개) */
+const DEFAULT_UNAVAILABLE = ['이 건물과 비교할 수 있는 면적·거래 시점의 거래 사례', '최근 임대 시세']
+export const SIMILAR_SHOWN = 3
+
 export interface ReportView {
+  /** 비교 거래가 MIN_COMPS(3) 건 미만 → 데이터 부족 리포트 (US-03) */
+  shortage: boolean
   signal: Signal
   summary: string | null
   ruleSummary: string
   risks: (RiskItem & { sources: Source[] })[]
   priceRange: { min: number; max: number; sources: Source[] } | null
   comps: (Comp & { sources: Source[] })[]
+  /** 데이터 부족일 때만: 비슷한 건물 3곳 */
+  similar: (Comp & { sources: Source[] })[]
+  /** 데이터 부족일 때만: 지금 확인할 수 없는 항목 */
+  unavailable: string[]
   questions: string[]
   /** 화면에 실제로 쓰인 서로 다른 출처 */
   sourcesUsed: Source[]
@@ -69,12 +87,23 @@ export function buildReportView(r: DiagnosisResult): ReportView {
   const risks = r.riskItems.flatMap((item) => {
     const sources = resolve(item.sourceIds, byId)
     if (!sources) return []
-    track(sources)
+    // 못 불러온 항목은 값을 보여 주지 않으므로 출처 개수에도 넣지 않는다
+    if (!item.loadFailed) track(sources)
     return [{ ...item, sources }]
   })
 
+  const withSources = (list: Comp[]) =>
+    list.flatMap((c) => {
+      const sources = resolve(c.sourceIds, byId)
+      return sources ? [{ ...c, sources }] : []
+    })
+
+  // 판정은 출처가 확인된 비교 거래 수로 한다 (2건 이하 → 데이터 부족)
+  const validComps = withSources(r.comps)
+  const shortage = validComps.length < MIN_COMPS
+
   let priceRange: ReportView['priceRange'] = null
-  if (r.priceRange && r.priceRange.min < r.priceRange.max) {
+  if (!shortage && r.priceRange && r.priceRange.min < r.priceRange.max) {
     const sources = resolve(r.priceRange.sourceIds, byId)
     if (sources) {
       track(sources)
@@ -83,27 +112,33 @@ export function buildReportView(r: DiagnosisResult): ReportView {
   }
 
   const comps = priceRange
-    ? [...r.comps]
-        .flatMap((c) => {
-          const sources = resolve(c.sourceIds, byId)
-          return sources ? [{ ...c, sources }] : []
-        })
+    ? validComps
         // 가까운 거래부터 3건
         .sort((a, b) => a.distanceM - b.distanceM)
         .slice(0, COMPS_SHOWN)
     : []
   comps.forEach((c) => track(c.sources))
 
+  const similar = shortage
+    ? withSources(r.similarBuildings)
+        .sort((a, b) => a.distanceM - b.distanceM)
+        .slice(0, SIMILAR_SHOWN)
+    : []
+  similar.forEach((c) => track(c.sources))
+
   const sourcesUsed = [...used.values()]
   const latest = sourcesUsed.map((s) => s.asOf).sort().at(-1)
 
   return {
-    signal: r.signal,
+    shortage,
+    signal: shortage ? 'hold' : r.signal,
     summary: r.aiSummary,
     ruleSummary: r.ruleSummary,
     risks,
     priceRange,
     comps,
+    similar,
+    unavailable: shortage ? (r.unavailable.length >= 2 ? r.unavailable : DEFAULT_UNAVAILABLE) : [],
     questions: r.questions.slice(0, 3),
     sourcesUsed,
     asOfLabel: latest ? formatAsOf(latest) : '',
