@@ -5,3 +5,5 @@ dist
 
 # 외부 앱 리뷰 원본 — 로컬 분석용, 저장소에 올리지 않음
 references/reviews/
+# 페르소나 아이콘 — 저장소에 올리지 않음
+references/docs/
