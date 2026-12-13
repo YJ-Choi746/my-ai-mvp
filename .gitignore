@@ -3,7 +3,5 @@ dist
 *.tsbuildinfo
 .DS_Store
 
-# 외부 앱 리뷰 원본 — 로컬 분석용, 저장소에 올리지 않음
-references/reviews/
-# 페르소나 아이콘 — 저장소에 올리지 않음
-references/docs/
+# 참고 자료(PRD·리뷰·아이콘) — 로컬 전용, 저장소에 올리지 않음
+references/
