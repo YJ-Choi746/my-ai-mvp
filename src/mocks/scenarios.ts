@@ -7,6 +7,13 @@ import type { DiagnosisResult, ScenarioId, Source } from './types'
 
 const AS_OF = '2026-11'
 
+/** 매입 상담에서 확인할 질문 (Notion US-04 예시 기준) */
+const PURCHASE_QUESTIONS = [
+  '현재 임차인의 계약 기간과 임대료 조건은 어떻게 되나요?',
+  '내부 하자나 최근 수선 이력이 있나요?',
+  '주변에 예정된 개발 계획이 있나요?',
+]
+
 const SRC: Record<string, Source> = {
   molit: { id: 'molit', name: '국토교통부 실거래가 공개시스템', asOf: AS_OF },
   registry: { id: 'registry', name: '건축물대장 (세움터)', asOf: AS_OF },
@@ -60,6 +67,7 @@ const S1: Omit<DiagnosisResult, 'addressId'> = {
   ],
   similarBuildings: [],
   unknowns: [],
+  questions: PURCHASE_QUESTIONS,
   sources: [SRC.molit, SRC.registry, SRC.landuse],
 }
 
@@ -97,6 +105,11 @@ const S2: Omit<DiagnosisResult, 'addressId'> = {
     { id: 's3', buildingType: '꼬마빌딩', dealDate: '2025-10', amount: 35, distanceM: 1300, sourceIds: ['molit'] },
   ],
   unknowns: [],
+  questions: [
+    '최근 이 건물이나 주변에서 거래가 없었던 이유가 있나요?',
+    '현재 공실과 임차인 구성은 어떻게 되나요?',
+    '내부 하자나 최근 수선 이력이 있나요?',
+  ],
   sources: [SRC.molit, SRC.registry, SRC.vacancy],
 }
 
@@ -107,6 +120,11 @@ const S3: Omit<DiagnosisResult, 'addressId'> = {
   signal: 'danger',
   aiSummary: null,
   ruleSummary: '비교 거래 3건 · 위반건축물 표시 있음',
+  questions: [
+    '위반건축물(옥상 증축) 시정 명령이나 이행강제금이 있나요?',
+    '현재 임차인의 계약 기간과 임대료 조건은 어떻게 되나요?',
+    '주변에 예정된 개발 계획이 있나요?',
+  ],
   riskItems: [
     {
       id: 'violation',

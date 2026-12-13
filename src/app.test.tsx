@@ -7,7 +7,10 @@ import * as diagnoseModule from './mocks/diagnose'
 /** 실제 지연(3초) 대신 가짜 타이머로 진단을 끝까지 진행 */
 async function finishDiagnosis() {
   await act(async () => {
-    await vi.advanceTimersByTimeAsync(3100)
+    await vi.advanceTimersByTimeAsync(3100) // 진단 3초
+  })
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(800) // 모든 단계 ✓ 뒤 리포트 자동 열림 (타이머는 화면 갱신 뒤 시작)
   })
 }
 
@@ -43,13 +46,12 @@ describe('앱 틀과 시연 컨트롤 (app-shell-and-demo)', () => {
     await user.click(within(demo()).getByRole('button', { name: '예시 데이터 채우기' }))
     await user.click(startBtn())
 
-    const status = screen.getByRole('status')
+    const status = screen.getByRole('status', { name: '진단 단계' })
     for (const label of ['주소 확인', '분석 중', '리포트']) expect(status.textContent).toContain(label)
     await finishDiagnosis()
-    const result = screen.getByRole('region', { name: '진단 결과 미리보기' })
-    expect(result.textContent).toContain('▲ 주의')
-    expect(result.textContent).toContain('출처 3건')
-    expect(result.textContent).not.toContain('쉬운 설명을 만들지 못했어요')
+    expect(screen.getByRole('heading', { name: '진단 리포트' })).toBeTruthy()
+    expect(document.body.textContent).toContain('진단 완료 · 출처 3건')
+    expect(document.body.textContent).not.toContain('쉬운 설명을 만들지 못했어요')
   })
 
   it('[오류 Fallback 체험] 을 켜면 Fallback 결과, 끄면 정상 결과', async () => {
@@ -58,16 +60,14 @@ describe('앱 틀과 시연 컨트롤 (app-shell-and-demo)', () => {
     await user.click(screen.getByRole('switch'))
     await user.click(startBtn())
     await finishDiagnosis()
-    let result = screen.getByRole('region', { name: '진단 결과 미리보기' })
-    expect(result.textContent).toContain('쉬운 설명을 만들지 못했어요')
-    expect(within(result).getByRole('button', { name: '설명 다시 만들기' })).toBeTruthy()
+    expect(screen.getByRole('alert').textContent).toContain('쉬운 설명을 만들지 못했어요')
+    expect(screen.getByRole('button', { name: '설명 다시 만들기' })).toBeTruthy()
 
     await user.click(screen.getByRole('switch'))
     await user.click(within(demo()).getByRole('button', { name: '예시 데이터 채우기' }))
     await user.click(startBtn())
     await finishDiagnosis()
-    result = screen.getByRole('region', { name: '진단 결과 미리보기' })
-    expect(result.textContent).not.toContain('쉬운 설명을 만들지 못했어요')
+    expect(document.body.textContent).not.toContain('쉬운 설명을 만들지 못했어요')
   })
 
   it('오류가 나면 오류 문구 + [다시 시도] + 다른 방법이 보이고 재시도할 수 있다 (5대 상태 Error)', async () => {
@@ -81,7 +81,7 @@ describe('앱 틀과 시연 컨트롤 (app-shell-and-demo)', () => {
     expect(alert.textContent).toContain('다른 건물 진단하기')
     await user.click(within(alert).getByRole('button', { name: '다시 시도' }))
     await finishDiagnosis()
-    expect(screen.getByRole('region', { name: '진단 결과 미리보기' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: '진단 리포트' })).toBeTruthy()
   })
 
   it('시연 영역을 접으면 한 줄로 줄어든다', async () => {
@@ -218,8 +218,8 @@ describe('시작 안내 → 조건 선택 → 주소 선택 (address-input)', ()
     const btn = startBtn()
     await user.dblClick(btn)
     expect(spy).toHaveBeenCalledTimes(1)
-    expect(screen.getByRole('heading', { name: '진단 중' })).toBeTruthy()
-    expect(screen.getByRole('status').textContent).toContain('주소 확인')
+    expect(screen.getByRole('heading', { name: '진단 중 · 잠시만 기다려 주세요' })).toBeTruthy()
+    expect(screen.getByRole('status', { name: '진단 단계' }).textContent).toContain('주소 확인')
   })
 
   it('시작 안내 → 진단 시작까지 개인정보 입력란이 0개다 (tasks 3.4)', async () => {

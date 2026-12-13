@@ -1,0 +1,232 @@
+import { act, cleanup, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import App, { AUTO_OPEN_MS, DIAGNOSIS_TIMEOUT_MS } from './App'
+import * as diagnoseModule from './mocks/diagnose'
+import { DISCLAIMER } from './report/view'
+
+/** 진단 로딩 · 리포트 · 실패 (diagnosis-report) */
+
+function setup() {
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+  render(<App />)
+  return user
+}
+
+const advance = (ms: number) =>
+  act(async () => {
+    await vi.advanceTimersByTimeAsync(ms)
+  })
+
+const demo = () => screen.getByRole('complementary', { name: '시연용 컨트롤' })
+
+/** 예시 데이터(시나리오 ①) 또는 검색어로 주소를 골라 진단 시작 */
+async function startWith(user: ReturnType<typeof setup>, search?: string) {
+  await user.click(within(demo()).getByRole('button', { name: '예시 데이터 채우기' }))
+  if (search) {
+    await user.click(screen.getByRole('button', { name: '다시 찾기' }))
+    const input = screen.getByRole('searchbox', { name: '진단할 건물 주소' })
+    await user.clear(input)
+    await user.type(input, search)
+    await user.click(within(screen.getByRole('list', { name: '주소 검색 결과' })).getAllByRole('button')[0])
+  }
+  await user.click(screen.getByRole('button', { name: '무료 진단 받기' }))
+}
+
+async function openReport(user: ReturnType<typeof setup>, search?: string) {
+  await startWith(user, search)
+  await finish()
+  expect(screen.getByRole('heading', { name: '진단 리포트' })).toBeTruthy()
+}
+
+/** 진단 3초 → (화면 갱신 뒤 시작하는) 자동 열림 타이머 */
+async function finish() {
+  await advance(3100)
+  await advance(AUTO_OPEN_MS + 50)
+}
+
+describe('진단 로딩 (tasks 1.1)', () => {
+  beforeEach(() => vi.useFakeTimers({ shouldAdvanceTime: true }))
+  afterEach(() => {
+    cleanup()
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
+
+  it('단계가 차례로 ✓ 되고, 완료 전 [리포트 보기] 는 비활성이며, 끝나면 리포트가 열린다', async () => {
+    const user = setup()
+    await startWith(user)
+    const steps = () => screen.getByRole('status', { name: '진단 단계' })
+    const report = () => screen.getByRole('button', { name: '리포트 보기' })
+
+    expect(steps().textContent).toContain('주소 확인 진행 중')
+    expect(report()).toHaveProperty('disabled', true)
+
+    await advance(1000)
+    expect(steps().textContent).toContain('주소 확인 완료')
+    expect(steps().textContent).toContain('분석 중 진행 중')
+    expect(report()).toHaveProperty('disabled', true)
+    await user.click(report()) // 눌러도 반응 없음
+    expect(screen.queryByRole('heading', { name: '진단 리포트' })).toBeNull()
+
+    await advance(2050)
+    expect(steps().textContent).toContain('리포트 완료')
+    expect(report()).toHaveProperty('disabled', false)
+
+    await advance(AUTO_OPEN_MS)
+    expect(screen.getByRole('heading', { name: '진단 리포트' })).toBeTruthy()
+  })
+
+  it('끝난 뒤 [리포트 보기] 를 누르면 바로 열린다', async () => {
+    const user = setup()
+    await startWith(user)
+    await advance(3050)
+    await user.click(screen.getByRole('button', { name: '리포트 보기' }))
+    expect(screen.getByRole('heading', { name: '진단 리포트' })).toBeTruthy()
+  })
+})
+
+describe('진단 리포트 본문', () => {
+  beforeEach(() => vi.useFakeTimers({ shouldAdvanceTime: true }))
+  afterEach(() => {
+    cleanup()
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
+
+  it('맨 위 완료 라벨, 주소·건물 유형, 종합 신호등(현재 등급만 색) (tasks 2.1)', async () => {
+    const user = setup()
+    await openReport(user)
+    expect(screen.getByText('진단 완료 · 출처 3건 · 기준일 2026년 11월')).toBeTruthy()
+    expect(document.body.textContent).toContain('꼬마빌딩 · 서울 마포구 와우산로 120')
+
+    const row = screen.getByRole('list', { name: '신호등 등급' })
+    const items = within(row).getAllByRole('listitem')
+    const current = items.filter((li) => li.getAttribute('aria-current') === 'true')
+    expect(current).toHaveLength(1)
+    expect(current[0].textContent).toBe('▲ 주의')
+    expect(current[0].className).toContain('signal--caution')
+    for (const li of items.filter((x) => x !== current[0])) expect(li.className).toContain('signal--off')
+  })
+
+  it('리스크 항목마다 [근거 보기] 를 누르면 출처명과 기준일이 보인다 (tasks 2.2)', async () => {
+    const user = setup()
+    await openReport(user)
+    const risks = screen.getByRole('heading', { name: '리스크 항목' }).parentElement!
+    const items = within(risks).getAllByRole('listitem')
+    expect(items.length).toBe(4)
+    for (const item of items) {
+      await user.click(within(item).getByRole('button', { name: '근거 보기' }))
+      const ev = within(item).getByRole('list')
+      expect(ev.textContent).toMatch(/(국토교통부|건축물대장|토지이음).* · 기준일 2026년 11월/)
+    }
+  })
+
+  it('참고 시세는 범위 + 비교 거래 정확히 3건 + 각 출처, 단일 가격 없음 (tasks 2.3)', async () => {
+    const user = setup()
+    await openReport(user)
+    const price = screen.getByRole('heading', { name: '참고 시세' }).parentElement!
+    expect(price.textContent).toContain('38억 ~ 44억 원')
+    expect(price.textContent).toContain('실거래와 건물 조건에 따라 차이가 있어요.')
+    const comps = within(price).getAllByRole('listitem')
+    expect(comps).toHaveLength(3)
+    for (const c of comps) {
+      expect(c.textContent).toMatch(/\d+억/)
+      expect(c.textContent).toMatch(/\d{4}년 \d+월 거래/)
+      expect(c.textContent).toMatch(/\d+(m|\.\dkm) 거리/)
+      expect(c.textContent).toContain('출처: 국토교통부 실거래가 공개시스템')
+    }
+
+    // 금액(억)은 범위·비교 거래 안에서만 나온다 → 단일 추정 가격 없음
+    const walker = document.createTreeWalker(document.querySelector('.app__sheet')!, NodeFilter.SHOW_TEXT)
+    const stray: string[] = []
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      if (/\d+억/.test(n.textContent ?? '') && !(n.parentElement?.closest('[data-price]'))) stray.push(n.textContent!)
+    }
+    expect(stray).toEqual([])
+    expect(document.body.textContent).not.toMatch(/적정가|추정가|예상 가격/)
+  })
+
+  it('상담 질문 3가지와 맨 아래 참고 정보 고지가 있다 (tasks 2.4)', async () => {
+    const user = setup()
+    await openReport(user)
+    const q = screen.getByRole('heading', { name: '상담에서 확인할 질문 3가지' }).parentElement!
+    expect(within(q).getAllByRole('listitem')).toHaveLength(3)
+    expect(screen.getByText(DISCLAIMER)).toBeTruthy()
+  })
+
+  it.each([
+    ['② 데이터 부족', '성수이로'],
+    ['③ AI 설명 실패', '도산대로'],
+  ])('%s 리포트에도 고지와 완료 라벨이 있다 (tasks 2.4)', async (_, search) => {
+    const user = setup()
+    await openReport(user, search)
+    expect(screen.getByText(DISCLAIMER)).toBeTruthy()
+    expect(document.body.textContent).toMatch(/진단 완료 · 출처 \d건 · 기준일/)
+  })
+
+  it('[전문가 상담] 은 준비 중 안내만, [다른 건물 진단하기] 는 주소 선택으로 (tasks 2.5)', async () => {
+    const user = setup()
+    await openReport(user)
+    await user.click(screen.getByRole('button', { name: '전문가 상담' }))
+    expect(screen.getByRole('status').textContent).toContain('전문가 상담은 곧 열려요.')
+    expect(document.querySelectorAll('input[type=tel], input[type=email]')).toHaveLength(0)
+
+    await user.click(screen.getByRole('button', { name: '다른 건물 진단하기' }))
+    expect(screen.getByRole('heading', { name: '주소 확인' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: '무료 진단 받기' })).toHaveProperty('disabled', true)
+  })
+})
+
+describe('진단 실패 처리', () => {
+  beforeEach(() => vi.useFakeTimers({ shouldAdvanceTime: true }))
+  afterEach(() => {
+    cleanup()
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
+
+  it('연결 끊김: 문구 + [다시 시도] + 다른 방법, 재시도하면 같은 주소로 다시 진단 (tasks 3.1)', async () => {
+    const spy = vi
+      .spyOn(diagnoseModule, 'diagnose')
+      .mockRejectedValueOnce(new diagnoseModule.DiagnoseError('NETWORK', 'x'))
+    const user = setup()
+    await startWith(user)
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toContain('연결이 끊겼어요. 입력하신 조건은 그대로 남아 있어요.')
+    expect(alert.textContent).toContain('다른 건물 진단하기')
+    expect(document.body.textContent).toContain('와우산로 120') // 주소 유지
+
+    await user.click(within(alert).getByRole('button', { name: '다시 시도' }))
+    expect(spy).toHaveBeenCalledTimes(2)
+    expect(spy.mock.calls[1][0]).toBe(spy.mock.calls[0][0])
+    await finish()
+    expect(screen.getByRole('heading', { name: '진단 리포트' })).toBeTruthy()
+  })
+
+  it('시간 초과: 정해진 시간 안에 안 끝나면 시간 초과 문구 (tasks 3.1)', async () => {
+    vi.spyOn(diagnoseModule, 'diagnose').mockImplementationOnce(() => new Promise(() => {}))
+    const user = setup()
+    await startWith(user)
+    await advance(DIAGNOSIS_TIMEOUT_MS + 10)
+    expect(screen.getByRole('alert').textContent).toContain('진단이 평소보다 오래 걸려요. 다시 시도해 주세요.')
+  })
+
+  it('AI 설명 실패: 신호등·리스크·시세·출처는 그대로, 요약 자리에 안내 + [설명 다시 만들기] (tasks 3.2)', async () => {
+    const user = setup()
+    await user.click(screen.getByRole('switch'))
+    await openReport(user)
+    expect(screen.getByRole('alert').textContent).toContain('쉬운 설명을 만들지 못했어요. 원문 자료를 함께 보여 드려요.')
+    expect(screen.getByRole('alert').textContent).toContain('규칙 결과:')
+    expect(screen.getByRole('list', { name: '신호등 등급' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: '참고 시세' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: '리스크 항목' })).toBeTruthy()
+
+    // 토글을 끄고 다시 만들면 쉬운 설명이 나온다
+    await user.click(screen.getByRole('switch'))
+    await user.click(screen.getByRole('button', { name: '설명 다시 만들기' }))
+    await finish()
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(document.body.textContent).toContain('최근 3년 주변 거래가 꾸준해')
+  })
+})

@@ -77,6 +77,8 @@ export interface DiagnosisResult {
   /** 데이터 부족 시 보여 줄 비슷한 건물 거래 */
   similarBuildings: Comp[]
   unknowns: Unknown[]
+  /** 매입 상담에서 확인할 질문 3가지 */
+  questions: string[]
   sources: Source[]
 }
 
