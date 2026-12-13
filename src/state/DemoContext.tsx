@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react'
-import { SAMPLE_DRAFT } from '../mocks/addresses'
+import { SAMPLE_DRAFT, getAddress } from '../mocks/addresses'
 import type { BuildingType, DealType } from '../mocks/types'
 
 /** 진단 조건 입력값. 화면(address-input)이 채우고, [예시 데이터 채우기] 도 채운다 */
@@ -30,13 +30,16 @@ interface DemoState {
 
 const Ctx = createContext<DemoState | null>(null)
 
-export function DemoProvider({ children }: { children: ReactNode }) {
+export function DemoProvider({ children, onSampleFilled }: { children: ReactNode; onSampleFilled?: () => void }) {
   const [draft, setDraftState] = useState<Draft>(EMPTY_DRAFT)
   const [failNext, setFailNext] = useState(false)
 
   const setDraft = useCallback((next: Partial<Draft>) => setDraftState((d) => ({ ...d, ...next })), [])
   const resetDraft = useCallback(() => setDraftState(EMPTY_DRAFT), [])
-  const fillSample = useCallback(() => setDraftState({ ...SAMPLE_DRAFT }), [])
+  const fillSample = useCallback(() => {
+    setDraftState({ ...SAMPLE_DRAFT })
+    onSampleFilled?.()
+  }, [onSampleFilled])
 
   const value = useMemo(
     () => ({ draft, setDraft, resetDraft, fillSample, failNext, setFailNext }),
@@ -51,7 +54,12 @@ export function useDemo(): DemoState {
   return v
 }
 
-/** 진단을 시작할 수 있는 조건: 매매 + 건물 유형 + 주소 선택 */
+/** 진단을 시작할 수 있는 조건: 매매 + 건물 유형 + 베타 지역 안의 주소를 목록에서 선택 */
 export function isDraftReady(d: Draft): boolean {
-  return d.dealType === '매매' && d.buildingType !== null && d.addressId !== null
+  return isConditionReady(d) && d.addressId !== null && getAddress(d.addressId)?.inBeta === true
+}
+
+/** 조건 선택 화면의 [다음] 활성 조건: 거래 유형(매매) + 건물 유형 */
+export function isConditionReady(d: Draft): boolean {
+  return d.dealType === '매매' && d.buildingType !== null
 }

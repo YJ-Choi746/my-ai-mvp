@@ -11,7 +11,16 @@ async function finishDiagnosis() {
   })
 }
 
-describe('앱 틀과 시연 컨트롤', () => {
+function setup() {
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+  render(<App />)
+  return user
+}
+
+const demo = () => screen.getByRole('complementary', { name: '시연용 컨트롤' })
+const startBtn = () => screen.getByRole('button', { name: '무료 진단 받기' })
+
+describe('앱 틀과 시연 컨트롤 (app-shell-and-demo)', () => {
   beforeEach(() => vi.useFakeTimers({ shouldAdvanceTime: true }))
   afterEach(() => {
     cleanup()
@@ -19,31 +28,20 @@ describe('앱 틀과 시연 컨트롤', () => {
     vi.restoreAllMocks()
   })
 
-  it('처음에는 Empty 상태이고 [무료 진단 받기] 가 비활성이다', () => {
-    render(<App />)
-    expect(screen.getByText('아직 진단할 건물이 없어요')).toBeTruthy()
-    expect(screen.getByRole('button', { name: '무료 진단 받기' })).toHaveProperty('disabled', true)
-  })
+  it('[예시 데이터 채우기] 를 누르면 조건·주소가 채워진 주소 화면으로 가고 진단 버튼이 활성화된다', async () => {
+    const user = setup()
+    await user.click(within(demo()).getByRole('button', { name: '예시 데이터 채우기' }))
 
-  it('[예시 데이터 채우기] 를 누르면 조건·주소가 채워지고 진단 버튼이 활성화된다 (tasks 3.1)', async () => {
-    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
-    render(<App />)
-    const demo = screen.getByRole('complementary', { name: '시연용 컨트롤' })
-    await user.click(within(demo).getByRole('button', { name: '예시 데이터 채우기' }))
-
-    const cond = screen.getByRole('region', { name: '진단 조건' })
-    expect(cond.textContent).toContain('매매')
-    expect(cond.textContent).toContain('꼬마빌딩')
-    expect(cond.textContent).toContain('40억')
-    expect(cond.textContent).toContain('와우산로 120')
-    expect(screen.getByRole('button', { name: '무료 진단 받기' })).toHaveProperty('disabled', false)
+    expect(screen.getByRole('heading', { name: '주소 확인' })).toBeTruthy()
+    expect(screen.getByText('매매 · 꼬마빌딩 · 최대 40억 원')).toBeTruthy()
+    expect(screen.getByRole('region', { name: '선택한 주소' }).textContent).toContain('와우산로 120')
+    expect(startBtn()).toHaveProperty('disabled', false)
   })
 
   it('진단하면 단계 문구 3개가 보이고, 끝나면 정상 결과가 나온다', async () => {
-    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
-    render(<App />)
-    await user.click(screen.getAllByRole('button', { name: '예시 데이터 채우기' })[0])
-    await user.click(screen.getByRole('button', { name: '무료 진단 받기' }))
+    const user = setup()
+    await user.click(within(demo()).getByRole('button', { name: '예시 데이터 채우기' }))
+    await user.click(startBtn())
 
     const status = screen.getByRole('status')
     for (const label of ['주소 확인', '분석 중', '리포트']) expect(status.textContent).toContain(label)
@@ -54,62 +52,205 @@ describe('앱 틀과 시연 컨트롤', () => {
     expect(result.textContent).not.toContain('쉬운 설명을 만들지 못했어요')
   })
 
-  it('[오류 Fallback 체험] 을 켜면 Fallback 결과, 끄면 정상 결과 (tasks 3.2)', async () => {
-    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
-    render(<App />)
-    await user.click(screen.getAllByRole('button', { name: '예시 데이터 채우기' })[0])
+  it('[오류 Fallback 체험] 을 켜면 Fallback 결과, 끄면 정상 결과', async () => {
+    const user = setup()
+    await user.click(within(demo()).getByRole('button', { name: '예시 데이터 채우기' }))
     await user.click(screen.getByRole('switch'))
-
-    await user.click(screen.getByRole('button', { name: '무료 진단 받기' }))
+    await user.click(startBtn())
     await finishDiagnosis()
     let result = screen.getByRole('region', { name: '진단 결과 미리보기' })
     expect(result.textContent).toContain('쉬운 설명을 만들지 못했어요')
     expect(within(result).getByRole('button', { name: '설명 다시 만들기' })).toBeTruthy()
 
     await user.click(screen.getByRole('switch'))
-    await user.click(screen.getByRole('button', { name: '무료 진단 받기' }))
+    await user.click(within(demo()).getByRole('button', { name: '예시 데이터 채우기' }))
+    await user.click(startBtn())
     await finishDiagnosis()
     result = screen.getByRole('region', { name: '진단 결과 미리보기' })
     expect(result.textContent).not.toContain('쉬운 설명을 만들지 못했어요')
   })
 
-  it('버튼을 빠르게 두 번 눌러도 진단은 한 번만 실행되고 처리 중에는 비활성이다 (tasks 3.3)', async () => {
-    const spy = vi.spyOn(diagnoseModule, 'diagnose')
-    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
-    render(<App />)
-    await user.click(screen.getAllByRole('button', { name: '예시 데이터 채우기' })[0])
-    const btn = screen.getByRole('button', { name: '무료 진단 받기' })
-    await user.dblClick(btn)
-    expect(spy).toHaveBeenCalledTimes(1)
-    expect(screen.getByRole('button', { name: '진단 중이에요' })).toHaveProperty('disabled', true)
-    await finishDiagnosis()
-    expect(screen.getByRole('button', { name: '무료 진단 받기' })).toHaveProperty('disabled', false)
-  })
-
-  it('오류가 나면 오류 문구 + [다시 시도] + 다른 방법이 보이고 입력은 남는다 (5대 상태 Error)', async () => {
+  it('오류가 나면 오류 문구 + [다시 시도] + 다른 방법이 보이고 재시도할 수 있다 (5대 상태 Error)', async () => {
     vi.spyOn(diagnoseModule, 'diagnose').mockRejectedValueOnce(new Error('network'))
-    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
-    render(<App />)
-    await user.click(screen.getAllByRole('button', { name: '예시 데이터 채우기' })[0])
-    await user.click(screen.getByRole('button', { name: '무료 진단 받기' }))
+    const user = setup()
+    await user.click(within(demo()).getByRole('button', { name: '예시 데이터 채우기' }))
+    await user.click(startBtn())
 
     const alert = await screen.findByRole('alert')
     expect(alert.textContent).toContain('연결이 끊겼어요')
-    expect(alert.textContent).toContain('다른 주소로')
-    expect(screen.getByRole('region', { name: '진단 조건' }).textContent).toContain('와우산로 120')
-
+    expect(alert.textContent).toContain('다른 건물 진단하기')
     await user.click(within(alert).getByRole('button', { name: '다시 시도' }))
     await finishDiagnosis()
     expect(screen.getByRole('region', { name: '진단 결과 미리보기' })).toBeTruthy()
   })
 
   it('시연 영역을 접으면 한 줄로 줄어든다', async () => {
-    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
-    render(<App />)
-    const demo = screen.getByRole('complementary', { name: '시연용 컨트롤' })
-    await user.click(within(demo).getByRole('button', { name: '접기' }))
-    expect(within(demo).queryByRole('switch')).toBeNull()
-    expect(within(demo).getByRole('button', { name: '펼치기' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: '무료 진단 받기' })).toBeTruthy()
+    const user = setup()
+    await user.click(within(demo()).getByRole('button', { name: '접기' }))
+    expect(within(demo()).queryByRole('switch')).toBeNull()
+    expect(within(demo()).getByRole('button', { name: '펼치기' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: '3분 무료 진단 받기' })).toBeTruthy()
+  })
+})
+
+describe('시작 안내 → 조건 선택 → 주소 선택 (address-input)', () => {
+  beforeEach(() => vi.useFakeTimers({ shouldAdvanceTime: true }))
+  afterEach(() => {
+    cleanup()
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
+
+  async function goToConditions(user: ReturnType<typeof setup>) {
+    await user.click(screen.getByRole('button', { name: '3분 무료 진단 받기' }))
+  }
+  async function goToAddress(user: ReturnType<typeof setup>) {
+    await goToConditions(user)
+    await user.click(screen.getByRole('button', { name: '꼬마빌딩' }))
+    await user.click(screen.getByRole('button', { name: '다음' }))
+  }
+
+  it('시작 안내에는 무료·3분, 사용법 3단계, 로그인 없음·참고 정보 안내가 있고 입력란이 없다 (tasks 1.1)', async () => {
+    const user = setup()
+    const main = screen.getByRole('main')
+    expect(main.textContent).toContain('무료 · 약 3분')
+    expect(within(main).getByRole('list', { name: '사용 방법' }).querySelectorAll('li')).toHaveLength(3)
+    expect(main.textContent).toContain('로그인 없이 무료로 진단해요')
+    expect(main.textContent).toContain('진단은 참고 정보예요')
+    expect(main.querySelectorAll('input, textarea')).toHaveLength(0)
+    expect(screen.queryByRole('button', { name: /로그인/ })).toBeNull()
+
+    await goToConditions(user)
+    expect(screen.getByRole('heading', { name: '원하는 조건 입력' })).toBeTruthy()
+  })
+
+  it('조건 선택: 매매가 기본이고, 건물 유형을 골라야 [다음] 이 활성화된다 (tasks 2.1)', async () => {
+    const user = setup()
+    await goToConditions(user)
+    expect(screen.getByRole('button', { name: '매매' }).getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByText('선택한 조건은 다음 단계에서도 바꿀 수 있어요.')).toBeTruthy()
+    expect(screen.getByRole('button', { name: '다음' })).toHaveProperty('disabled', true)
+
+    await user.click(screen.getByRole('button', { name: '꼬마빌딩' }))
+    expect(screen.getByRole('button', { name: '꼬마빌딩' }).getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByRole('button', { name: '다음' })).toHaveProperty('disabled', false)
+  })
+
+  it('예산 슬라이더를 40억 원으로 맞추면 "최대 40억 원" 으로 보인다', async () => {
+    const user = setup()
+    await goToConditions(user)
+    const slider = screen.getByRole('slider', { name: '예산 (최대 매입가)' })
+    act(() => {
+      // jsdom 은 슬라이더 드래그를 지원하지 않아 값 변경 이벤트로 대신함
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
+      setter.call(slider, '40')
+      slider.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    expect(screen.getByText('최대 40억 원')).toBeTruthy()
+    expect(slider.getAttribute('aria-valuetext')).toBe('최대 40억 원')
+  })
+
+  it('전세·월세를 누르면 준비 중 안내가 뜨고 매매가 유지된다 (tasks 2.2)', async () => {
+    const user = setup()
+    await goToConditions(user)
+    for (const name of ['전세', '월세']) {
+      await user.click(screen.getByRole('button', { name }))
+      expect(screen.getByRole('status').textContent).toContain('전세·월세 계약 진단은 곧 열려요')
+      expect(screen.getByRole('button', { name }).getAttribute('aria-pressed')).toBe('false')
+      expect(screen.getByRole('button', { name: '매매' }).getAttribute('aria-pressed')).toBe('true')
+    }
+  })
+
+  it('주소: 목록에서 골라야만 [무료 진단 받기] 가 활성화된다 (tasks 3.1)', async () => {
+    const user = setup()
+    await goToAddress(user)
+    const input = screen.getByRole('searchbox', { name: '진단할 건물 주소' })
+
+    // 주소를 끝까지 입력만 한 상태
+    await user.type(input, '서울 마포구 와우산로 120')
+    expect(startBtn()).toHaveProperty('disabled', true)
+
+    // 목록에서 고르기
+    const list = screen.getByRole('list', { name: '주소 검색 결과' })
+    await user.click(within(list).getByRole('button', { name: /와우산로 120/ }))
+    expect(screen.getByRole('region', { name: '선택한 주소' }).textContent).toContain('도로명 · 건물명을 확인해 주세요')
+    expect(startBtn()).toHaveProperty('disabled', false)
+
+    // 글자를 다시 고치면 선택이 풀린다
+    await user.type(input, '가')
+    expect(startBtn()).toHaveProperty('disabled', true)
+  })
+
+  it('지번·건물명으로도 검색된다', async () => {
+    const user = setup()
+    await goToAddress(user)
+    const input = screen.getByRole('searchbox', { name: '진단할 건물 주소' })
+    await user.type(input, '서교동')
+    expect(within(screen.getByRole('list', { name: '주소 검색 결과' })).getAllByRole('button')).toHaveLength(1)
+    await user.clear(input)
+    await user.type(input, '성수 공방빌딩')
+    expect(screen.getByRole('list', { name: '주소 검색 결과' }).textContent).toContain('성수이로 77')
+  })
+
+  it('결과가 없으면 인라인 안내가 뜨고 검색어는 남는다 (tasks 3.2)', async () => {
+    const user = setup()
+    await goToAddress(user)
+    const input = screen.getByRole('searchbox', { name: '진단할 건물 주소' }) as HTMLInputElement
+    await user.type(input, '부산 해운대')
+    expect(screen.getByRole('status').textContent).toContain('주소를 찾지 못했어요. 도로명이나 지번으로 다시 검색해 주세요.')
+    expect(input.value).toBe('부산 해운대')
+    expect(startBtn()).toHaveProperty('disabled', true)
+  })
+
+  it('베타 지역 밖 주소를 고르면 지역 안내가 뜨고 진단할 수 없다 (tasks 3.2)', async () => {
+    const user = setup()
+    await goToAddress(user)
+    await user.type(screen.getByRole('searchbox', { name: '진단할 건물 주소' }), '한남동')
+    await user.click(within(screen.getByRole('list', { name: '주소 검색 결과' })).getByRole('button'))
+    expect(screen.getByRole('status').textContent).toContain('지금은 서울 마포구·성동구·강남구만 진단할 수 있어요.')
+    expect(startBtn()).toHaveProperty('disabled', true)
+  })
+
+  it('[무료 진단 받기] 를 두 번 눌러도 진단은 한 번만 시작되고 로딩 화면으로 간다 (tasks 3.3)', async () => {
+    const spy = vi.spyOn(diagnoseModule, 'diagnose')
+    const user = setup()
+    await user.click(within(demo()).getByRole('button', { name: '예시 데이터 채우기' }))
+    const btn = startBtn()
+    await user.dblClick(btn)
+    expect(spy).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('heading', { name: '진단 중' })).toBeTruthy()
+    expect(screen.getByRole('status').textContent).toContain('주소 확인')
+  })
+
+  it('시작 안내 → 진단 시작까지 개인정보 입력란이 0개다 (tasks 3.4)', async () => {
+    const user = setup()
+    const personal = () =>
+      screen
+        .queryAllByRole('textbox')
+        .concat(screen.queryAllByRole('searchbox'))
+        .filter((el) => /이름|연락처|전화|휴대폰|이메일|email|tel/i.test(
+          `${el.getAttribute('aria-label') ?? ''} ${el.getAttribute('placeholder') ?? ''} ${el.getAttribute('type') ?? ''} ${(el as HTMLInputElement).labels?.[0]?.textContent ?? ''}`,
+        ))
+    const check = () => {
+      expect(personal()).toHaveLength(0)
+      expect(document.querySelectorAll('input[type=tel], input[type=email], input[type=password]')).toHaveLength(0)
+    }
+    check() // 시작 안내
+    await goToConditions(user)
+    check() // 조건 선택
+    await user.click(screen.getByRole('button', { name: '꼬마빌딩' }))
+    await user.click(screen.getByRole('button', { name: '다음' }))
+    check() // 주소 선택
+    await user.type(screen.getByRole('searchbox', { name: '진단할 건물 주소' }), '서교동')
+    await user.click(within(screen.getByRole('list', { name: '주소 검색 결과' })).getByRole('button'))
+    await user.click(startBtn())
+    check() // 진단 시작 후
+  })
+
+  it('이전 단계로 돌아가도 고른 조건이 남아 있다', async () => {
+    const user = setup()
+    await goToAddress(user)
+    await user.click(screen.getByRole('button', { name: '이전 단계로' }))
+    expect(screen.getByRole('button', { name: '꼬마빌딩' }).getAttribute('aria-pressed')).toBe('true')
   })
 })

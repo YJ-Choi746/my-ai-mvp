@@ -1,0 +1,54 @@
+/** 인라인 SVG 아이콘 (외부 아이콘 라이브러리·요청 없음). 모두 장식용이라 aria-hidden */
+
+const base = {
+  width: 24,
+  height: 24,
+  viewBox: '0 0 24 24',
+  fill: 'none',
+  stroke: 'currentColor',
+  strokeWidth: 1.8,
+  strokeLinecap: 'round' as const,
+  strokeLinejoin: 'round' as const,
+  'aria-hidden': true,
+}
+
+export const IconSearch = () => (
+  <svg {...base}>
+    <circle cx="11" cy="11" r="6.5" />
+    <path d="m16 16 4 4" />
+  </svg>
+)
+
+export const IconPin = () => (
+  <svg {...base}>
+    <path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0C18.5 15.4 12 21 12 21Z" />
+    <circle cx="12" cy="10" r="2.3" />
+  </svg>
+)
+
+export const IconDoc = () => (
+  <svg {...base}>
+    <path d="M7 3h7l4 4v14H7z" />
+    <path d="M14 3v4h4M9.5 12h5M9.5 15.5h5" />
+  </svg>
+)
+
+export const IconBuilding = () => (
+  <svg {...base} width={28} height={28}>
+    <rect x="6" y="3" width="12" height="18" rx="1" />
+    <path d="M9.5 7h1M13.5 7h1M9.5 10.5h1M13.5 10.5h1M9.5 14h1M13.5 14h1M11 21v-3h2v3" />
+  </svg>
+)
+
+export const IconBack = () => (
+  <svg {...base}>
+    <path d="m15 5-7 7 7 7" />
+  </svg>
+)
+
+export const IconInfo = () => (
+  <svg {...base} width={18} height={18}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 11v5M12 8h.01" />
+  </svg>
+)
