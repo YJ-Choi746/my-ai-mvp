@@ -9,7 +9,7 @@ import { Modal } from '../components/Modal'
 export const LOGIN_FAIL = '비밀번호가 맞는지 확인해주세요'
 export const EMAIL_ERROR = '이메일 주소를 다시 확인해주세요'
 export const SIGNUP_NEED = '이메일과 비밀번호(8자 이상)를 입력하면 바로 가입돼요'
-export const CONSENT_REQUIRED = '알림 수신 여부를 선택해주세요'
+export const CONSENT_REQUIRED = '카카오톡으로 받을지 선택해주세요'
 
 const isEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim())
 
@@ -100,7 +100,7 @@ export function AuthModal({
         </h2>
         <p className="modal__desc modal__desc--center">{email.trim()}</p>
         <fieldset className="modal__consent">
-          <legend>진단 결과 알림을 받으시겠어요?</legend>
+          <legend>카카오톡으로도 결과를 받을까요?</legend>
           <div className="modal__radios">
             <label>
               <input
@@ -128,7 +128,7 @@ export function AuthModal({
             </label>
           </div>
         </fieldset>
-        <p className="modal__note">정보성 안내만 보내요. 설정에서 언제든 바꿀 수 있어요.</p>
+        <p className="modal__note">예를 고르면 휴대폰 번호를 넣는 화면으로 이어져요. 정보성 안내만 보내요.</p>
         <button type="button" className="btn btn--primary" onClick={finishSignup}>
           매물 저장하기
         </button>

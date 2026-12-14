@@ -32,6 +32,13 @@
   --signal-hold: #696969;
   --signal-hold-bg: #f5f6f4;
 
+  /* 매물 탐색 지도 그림 (Figma D1-2 회색 선 지도) */
+  --map-edge: #cfcfcc;
+  --map-artery: #a9a9a6;
+  --map-bldg-edge: #c4c4c1;
+  --map-label: #b9b9b6;
+  --map-pin-dot: #7a6a2c;
+
   /* 알림톡 미리보기 (카카오톡 대화방 배경 흉내, 미리보기 전용) */
   --talk-bg: #abc1d1;
 

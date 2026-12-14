@@ -6,9 +6,13 @@ import { CONFIDENCE_TEXT, SIGNAL_TEXT, buildReportView, formatEok } from '../rep
  * 알림톡은 정보성 템플릿만. 광고성(시세 변동 알림)은 별도 선택 동의.
  */
 
-export const NOTIFY_CARD_TITLE = '결과를 카카오톡으로 받기'
-export const NOTIFY_CARD_TEXT = '진단 요약과 리포트 링크를 알림톡으로 보내 드려요. 상담 전에 다시 꺼내 보세요.'
-export const NOTIFY_CTA = '결과 알림톡 받기'
+/** 리포트 맨 아래 [결과 저장하기] → 카카오톡 받기 · 내 계정에 저장 중 고르기 */
+export const SAVE_CTA = '결과 저장하기'
+export const SAVE_SHEET_TITLE = '결과를 어떻게 남길까요?'
+export const NOTIFY_CTA = '카카오톡으로 받기'
+export const NOTIFY_CTA_DESC = '번호만 입력, 로그인 없이. 진단 요약과 리포트 링크를 보내 드려요.'
+export const ACCOUNT_CTA = '내 계정에 저장'
+export const ACCOUNT_CTA_DESC = '로그인·회원가입. 다른 기기에서도 다시 볼 수 있어요.'
 
 export const NOTIFY_CONSENT_LABEL = '진단 결과 알림 수신 동의 (정보성 · 필수)'
 export const NOTIFY_CONSENT_DETAIL = [

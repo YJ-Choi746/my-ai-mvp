@@ -1,17 +1,14 @@
 import { useState } from 'react'
+import { EXPERTS, formatWon } from '../mocks/experts'
 
 /**
  * 전문가 찾기 (Figma D1-3 전문가 찾기 249:1093)
- * 전문가 상세·예약·결제(D1-3-2~5)는 다음 단계라 버튼은 "준비 중이에요" 토스트.
+ * [프로필 및 예약 가능 시간 보기] → 전문가 상세(D1-3-2) → 예약 → 결제 → 확정.
  * 전문가 이름·실적은 Figma 시안의 시연용 값.
  */
 const FILTERS = ['강남구', '매매 계약', '예약 가능'] as const
-const EXPERTS = [
-  { name: '김민수 전문가', field: '전세 계약 · 권리관계 확인', stats: '상담 120건 · 후기 4.9 (48) · 공인중개사', price: '상담 300,000원' },
-  { name: '이지현 전문가', field: '보증보험 · 계약 특약 점검', stats: '상담 86건 · 후기 4.8 (32) · 부동산권리분석사', price: '상담 300,000원' },
-]
 
-export function ExpertsScreen({ onSoon }: { onSoon: () => void }) {
+export function ExpertsScreen({ onOpen }: { onOpen: (expertId: string) => void }) {
   const [on, setOn] = useState<Set<string>>(new Set(FILTERS))
   const toggle = (f: string) =>
     setOn((cur) => {
@@ -45,7 +42,7 @@ export function ExpertsScreen({ onSoon }: { onSoon: () => void }) {
         </p>
         <ul className="experts__list">
           {EXPERTS.map((e) => (
-            <li key={e.name} className="card card--group expert">
+            <li key={e.id} className="card card--group expert">
               <div className="expert__head">
                 <svg className="expert__icon" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6">
                   <circle cx="12" cy="8" r="3.5" />
@@ -57,8 +54,8 @@ export function ExpertsScreen({ onSoon }: { onSoon: () => void }) {
                 </div>
               </div>
               <p className="expert__stats">{e.stats}</p>
-              <p className="expert__price">{e.price}</p>
-              <button type="button" className="btn btn--secondary" onClick={onSoon}>
+              <p className="expert__price">상담 {formatWon(e.price)}</p>
+              <button type="button" className="btn btn--secondary" onClick={() => onOpen(e.id)}>
                 프로필 및 예약 가능 시간 보기
               </button>
             </li>

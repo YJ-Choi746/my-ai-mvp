@@ -1669,6 +1669,11 @@ select {
   background: var(--bg-surface);
 }
 
+.explore__hero {
+  position: relative;
+  height: 440px;
+}
+
 .explore__top {
   position: relative;
   z-index: 1;
@@ -1693,64 +1698,88 @@ select {
   cursor: pointer;
 }
 
-.explore__map {
-  position: relative;
-  height: 320px;
-  margin-top: -84px;
-  overflow: hidden;
-  background: var(--bg-surface);
-}
-
-.explore__roads {
+/* 지도 그림: 상단 전체 뒤에 깔리고 아래는 시트 밑으로 조금 들어감 */
+.street-map {
   position: absolute;
-  inset: 0;
+  top: 0;
+  left: 0;
   width: 100%;
-  height: 100%;
-  fill: none;
-  stroke: var(--line);
-  stroke-width: 10;
+  height: 470px;
 }
 
-.explore__roads .thin {
+.street-map__ground {
+  fill: var(--bg-surface);
+}
+
+.street-map__edge,
+.street-map__road {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.street-map__edge {
+  stroke: var(--map-edge);
+  stroke-width: 13;
+}
+
+.street-map__edge--main {
+  stroke-width: 19;
+}
+
+.street-map__road {
+  stroke: var(--bg-surface);
+  stroke-width: 10.5;
+}
+
+.street-map__road--main {
+  stroke-width: 16.5;
+}
+
+.street-map__artery {
+  fill: none;
+  stroke: var(--map-artery);
   stroke-width: 4;
 }
 
-.explore__roads rect {
+.street-map__bldg rect {
   fill: var(--bg-group);
-  stroke-width: 1.5;
+  stroke: var(--map-bldg-edge);
+  stroke-width: 1.2;
 }
 
-.explore__pin {
-  position: absolute;
-  width: 22px;
-  height: 22px;
-  margin: -22px 0 0 -11px;
-  border-radius: 50% 50% 50% 0;
-  transform: rotate(-45deg);
-  background: var(--bg-inverse);
+.street-map__label text {
+  font-size: 7px;
+  fill: var(--map-label);
 }
 
-.explore__pin::after {
-  content: '';
-  position: absolute;
-  inset: 7px;
-  border-radius: 50%;
-  background: var(--brand-yellow-deep);
+.map-pin {
+  cursor: pointer;
 }
 
-.explore__pin.is-on {
-  background: var(--brand-yellow);
-  box-shadow: 0 0 0 1.5px var(--bg-inverse);
+.map-pin path {
+  fill: var(--bg-inverse);
 }
 
-.explore__pin.is-on::after {
-  background: var(--bg-inverse);
+.map-pin circle {
+  fill: var(--brand-yellow-deep);
+}
+
+.map-pin.is-on path {
+  fill: var(--brand-yellow);
+  stroke: var(--bg-inverse);
+  stroke-width: 1.2;
+}
+
+.map-pin.is-on circle {
+  fill: var(--map-pin-dot);
 }
 
 .explore__sheet {
   position: relative;
+  z-index: 1;
   flex: 1;
-  margin-top: -24px;
+  margin-top: 0;
   padding: var(--space-3) var(--space-5) var(--space-5);
   border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
   background: var(--bg-surface);
@@ -1979,3 +2008,136 @@ select {
 .settings__item span:last-child {
   color: var(--text-secondary);
 }
+
+/* ── [결과 저장하기] 선택 창 (아래에서 올라옴) ── */
+.modal-backdrop--sheet {
+  align-items: flex-end;
+  padding: 0;
+}
+
+.modal--sheet {
+  max-width: none;
+  padding: var(--space-3) var(--space-5) calc(var(--space-6) + env(safe-area-inset-bottom, 0px));
+  border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+  animation: sheet-up 0.2s ease-out;
+}
+
+.modal--sheet .explore__grip {
+  margin-bottom: var(--space-2);
+}
+
+.modal__title--left {
+  text-align: left;
+  font-size: 18px;
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .modal--sheet {
+    animation: none;
+  }
+}
+
+.save-options {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.save-option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 64px;
+  padding: var(--space-3) var(--space-4);
+  border: 0;
+  border-radius: var(--radius-card);
+  background: var(--bg-group);
+  color: var(--text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.save-option:focus-visible {
+  outline: 2px solid var(--text-primary);
+  outline-offset: 2px;
+}
+
+.save-option__icon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--brand-yellow);
+}
+
+.save-option__text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.save-option__text strong {
+  font-size: 15px;
+  color: var(--text-primary);
+}
+
+/* ── 전문가 상담 여정 (Figma D1-3-2 ~ D1-3-5) ── */
+.info-row { display: flex; align-items: flex-start; gap: var(--space-3); }
+.info-row__icon { flex: none; display: inline-flex; margin-top: 2px; color: var(--text-primary); }
+.info-row__text { display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: var(--text-secondary); }
+.info-row__text strong { font-size: 15px; color: var(--text-primary); }
+.consult-card { display: flex; flex-direction: column; gap: var(--space-3); }
+.consult-tag { align-self: flex-start; padding: 4px 8px; border-radius: 6px; background: var(--brand-yellow-pale); font-size: 12px; }
+.consult-text { margin: 0; font-size: 14px; color: var(--text-secondary); line-height: 1.5; }
+.consult-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-2); margin: 0; }
+.consult-stats > div { display: flex; flex-direction: column-reverse; gap: 2px; padding: var(--space-3); border-radius: var(--radius-card); background: var(--bg-group); text-align: center; }
+.consult-stats dd { margin: 0; font-size: 17px; font-weight: 700; }
+.consult-stats dt { font-size: 11px; color: var(--text-secondary); }
+.consult-topics { margin: 0; padding-left: 1.2em; font-size: 14px; line-height: 1.7; }
+.consult-price, .consult-total { display: flex; justify-content: space-between; align-items: baseline; }
+.consult-price strong, .consult-total strong { font-size: 18px; }
+.consult-review { margin: 0; }
+.consult-review blockquote { margin: 0 0 var(--space-1); font-size: 14px; }
+.consult-review figcaption { font-size: 12px; color: var(--text-secondary); }
+.slot-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-2); }
+.slot { min-height: 40px; border: 1px solid var(--line); border-radius: 10px; background: #fff; font: inherit; font-size: 14px; color: var(--text-primary); cursor: pointer; }
+.slot[aria-pressed='true'] { border-color: var(--text-primary); background: var(--brand-yellow); font-weight: 700; }
+.consult-questions { margin: 0; padding-left: 1.3em; font-size: 14px; line-height: 1.6; }
+.consult-extra { width: 100%; }
+.consult-note { margin: 0 0 var(--space-2); font-size: 12px; color: var(--text-secondary); line-height: 1.5; }
+.pay-method { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-3); border-radius: var(--radius-card); background: var(--bg-group); border: 2px solid transparent; cursor: pointer; margin-bottom: var(--space-2); }
+.pay-method.is-on { border-color: var(--text-primary); }
+.pay-method input { accent-color: var(--text-primary); }
+.consult-agree { display: flex; flex-direction: column; gap: var(--space-2); font-size: 14px; }
+.consult-agree label { display: flex; gap: var(--space-2); align-items: center; }
+.consult-agree input { accent-color: var(--text-primary); width: 18px; height: 18px; }
+.consult-agree__row { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); }
+.consult-check { margin: 0; }
+.consult-done { margin: 0; font-size: 22px; }
+.consult-cal { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); }
+.settings__bookings { margin: var(--space-2) 0 0; padding: var(--space-3) var(--space-4); list-style: none; border-radius: var(--radius-card); background: var(--brand-yellow-pale); font-size: 13px; }
+.confetti { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 30; }
+.confetti__bit { position: absolute; top: -16px; width: 10px; height: 14px; border-radius: 2px; animation: confetti-fall linear forwards; }
+.confetti__bit--0 { background: var(--brand-yellow); }
+.confetti__bit--1 { background: var(--brand-yellow-deep); }
+.confetti__bit--2 { background: #2f6fd6; }
+@keyframes confetti-fall { to { transform: translateY(110vh) rotate(540deg); opacity: 0.2; } }
+@media (prefers-reduced-motion: reduce) { .confetti { display: none; } }

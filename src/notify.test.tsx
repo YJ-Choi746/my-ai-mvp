@@ -48,8 +48,14 @@ async function openReport(user: User, search?: string) {
   expect(screen.getByRole('heading', { name: '진단 리포트' })).toBeTruthy()
 }
 
+/** 리포트 맨 아래 [결과 저장하기](또는 "저장됨 · …") → 선택 창의 [카카오톡으로 받기] */
+async function openKakao(user: User) {
+  await user.click(screen.getByRole('button', { name: /^(결과 저장하기|저장됨 · )/ }))
+  await user.click(within(screen.getByRole('dialog', { name: '결과를 어떻게 남길까요?' })).getByRole('button', { name: new RegExp(NOTIFY_CTA) }))
+}
+
 async function fillForm(user: User) {
-  await user.click(screen.getByRole('button', { name: NOTIFY_CTA }))
+  await openKakao(user)
   await user.type(phoneInput(), '01012345678')
   await user.click(requiredConsent())
 }
@@ -68,17 +74,21 @@ describe('결과 알림톡 진입과 동의', () => {
     ['① 정상', undefined],
     ['② 데이터 부족', '성수이로'],
     ['③ AI 설명 실패', '도산대로'],
-  ])('%s 리포트에 [결과 알림톡 받기] 카드가 있다 (tasks 1.1)', async (_, search) => {
+  ])('%s 리포트 맨 아래 [결과 저장하기] 에서 카카오톡·계정 중 고른다 (tasks 1.1)', async (_, search) => {
     const user = setup()
     await openReport(user, search)
-    const card = screen.getByRole('heading', { name: '결과를 카카오톡으로 받기' }).closest('section')!
-    expect(within(card).getByRole('button', { name: NOTIFY_CTA })).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: '결과 저장하기' }))
+    const sheet = screen.getByRole('dialog', { name: '결과를 어떻게 남길까요?' })
+    expect(within(sheet).getByRole('button', { name: /카카오톡으로 받기/ })).toBeTruthy()
+    expect(within(sheet).getByRole('button', { name: /내 계정에 저장/ })).toBeTruthy()
+    // 리포트 중간에는 따로 카드가 없다
+    expect(screen.queryByRole('heading', { name: '결과를 카카오톡으로 받기' })).toBeNull()
   })
 
   it('잘못된 번호는 오류, 필수 동의 전에는 [알림톡 보내기] 비활성, 광고성은 기본 꺼짐·선택 (tasks 1.2)', async () => {
     const user = setup()
     await openReport(user)
-    await user.click(screen.getByRole('button', { name: NOTIFY_CTA }))
+    await openKakao(user)
     expect(screen.getByRole('heading', { name: '결과 알림톡 받기' })).toBeTruthy()
 
     await user.type(phoneInput(), '0101234')
@@ -123,8 +133,10 @@ describe('Mock 발송', () => {
     // 링크 → 리포트, 카드에 "보냄" 표시
     await user.click(within(msg).getByRole('button', { name: '리포트 다시 보기' }))
     expect(screen.getByRole('heading', { name: '진단 리포트' })).toBeTruthy()
-    expect(document.body.textContent).toContain('보냄 · 010-****-5678')
-    await user.click(screen.getByRole('button', { name: '메시지 다시 보기' }))
+    expect(screen.getByRole('button', { name: '저장됨 · 카카오톡' })).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: '저장됨 · 카카오톡' }))
+    expect(screen.getByRole('dialog').textContent).toContain('보냄 · 010-****-5678')
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: /카카오톡으로 받기/ }))
     expect(screen.getByRole('heading', { name: '알림톡을 보냈어요' })).toBeTruthy()
   })
 
@@ -163,9 +175,10 @@ describe('Mock 발송', () => {
     expect(alert.textContent).toContain(NOTIFY_FAIL_TEXT)
     expect(screen.getByRole('article', { name: '알림 메시지' }).textContent).toContain('[빌디] 진단 결과 안내')
 
-    // 리포트로 돌아가도 [알림함 보기] 로 다시 열 수 있다
+    // 리포트로 돌아가도 [저장됨 · 알림함] → 카카오톡으로 받기 로 다시 열 수 있다
     await user.click(screen.getByRole('button', { name: '리포트로 돌아가기' }))
-    await user.click(screen.getByRole('button', { name: '알림함 보기' }))
+    expect(screen.getByRole('button', { name: '저장됨 · 알림함' })).toBeTruthy()
+    await openKakao(user)
     expect(screen.getByRole('heading', { name: '알림함에 저장했어요' })).toBeTruthy()
 
     await user.click(within(demo()).getByRole('switch'))
@@ -183,6 +196,6 @@ describe('Mock 발송', () => {
     await user.click(screen.getByRole('button', { name: '리포트로 돌아가기' }))
     await user.click(screen.getByRole('button', { name: '다른 건물 진단하기' }))
     await openReport(user)
-    expect(screen.getByRole('button', { name: NOTIFY_CTA })).toBeTruthy()
+    expect(screen.getByRole('button', { name: '결과 저장하기' })).toBeTruthy()
   })
 })

@@ -10,6 +10,9 @@ import { buildNotifyMessage, type NotifyRecord } from './notify/rules'
 import { WAITLIST_EVENT, type SentQuestion } from './question/rules'
 import { AddressScreen } from './screens/AddressScreen'
 import { AuthModal } from './screens/AuthModal'
+import { BookingScreen, ConfirmedScreen, ExpertDetailScreen, PaymentScreen, type Booking } from './screens/ConsultScreens'
+import { getExpert, payMock } from './mocks/experts'
+import { buildReportView } from './report/view'
 import { ConditionScreen } from './screens/ConditionScreen'
 import { ERROR_TEXT, ErrorScreen } from './screens/ErrorScreen'
 import { ExploreScreen } from './screens/ExploreScreen'
@@ -20,6 +23,7 @@ import { NotifyScreen } from './screens/NotifyScreen'
 import { QuestionScreen, type QuestionEntry } from './screens/QuestionScreen'
 import { SentScreen } from './screens/SentScreen'
 import { ReportScreen } from './screens/ReportScreen'
+import { SaveSheet } from './screens/SaveSheet'
 import { SettingsScreen } from './screens/SettingsScreen'
 import { SplashScreen } from './screens/SplashScreen'
 import { DemoProvider, useDemo } from './state/DemoContext'
@@ -29,7 +33,19 @@ import { useSingleFlight } from './state/useSingleFlight'
 import { TOAST_MS } from './report/view'
 
 /** 화면 전환은 상태 값으로 처리 (app-shell design 결정 2: 라우터 없음) */
-type Screen = 'splash' | 'conditions' | 'address' | 'diagnosis' | 'explore' | 'experts' | 'settings'
+type Screen =
+  | 'splash'
+  | 'conditions'
+  | 'address'
+  | 'diagnosis'
+  | 'explore'
+  | 'experts'
+  | 'settings'
+  /** 전문가 상담 여정 (Figma D1-3-2 ~ D1-3-5) */
+  | 'expertDetail'
+  | 'booking'
+  | 'payment'
+  | 'booked'
 
 
 /** 리포트 위에 열리는 질문 흐름 (unknowns-and-question) */
@@ -104,6 +120,11 @@ function Flow({ screen, setScreen }: { screen: Screen; setScreen: (s: Screen) =>
   const [account, setAccount] = useState<{ email: string } | null>(null)
   const [savedIds, setSavedIds] = useState<string[]>([])
   const [authOpen, setAuthOpen] = useState<null | 'save' | 'plain'>(null)
+  const [saveSheet, setSaveSheet] = useState(false)
+  // 전문가 상담 여정 (메모리에만)
+  const [expertId, setExpertId] = useState<string | null>(null)
+  const [booking, setBooking] = useState<Booking | null>(null)
+  const [bookings, setBookings] = useState<Booking[]>([])
   // 메뉴바 위 짧은 안내 (2초)
   const [toast, setToast] = useState<{ id: number; text: string } | null>(null)
   const showToast = useCallback((text: string) => setToast({ id: Date.now(), text }), [])
@@ -231,7 +252,7 @@ function Flow({ screen, setScreen }: { screen: Screen; setScreen: (s: Screen) =>
     setSavedIds((ids) => (ids.includes(draft.addressId!) ? ids : [...ids, draft.addressId!]))
     showToast('내 계정에 매물을 저장했어요')
   }
-  const onLoggedIn = (email: string, opts: { signedUp: boolean }) => {
+  const onLoggedIn = (email: string, opts: { signedUp: boolean; notify?: boolean }) => {
     const intent = authOpen
     setAccount({ email })
     setAuthOpen(null)
@@ -239,13 +260,21 @@ function Flow({ screen, setScreen }: { screen: Screen; setScreen: (s: Screen) =>
       setSavedIds((ids) => (ids.includes(draft.addressId!) ? ids : [...ids, draft.addressId!]))
       showToast(opts.signedUp ? '가입하고 매물을 저장했어요' : '로그인하고 매물을 저장했어요')
     } else showToast(opts.signedUp ? '회원가입을 마쳤어요' : '로그인했어요')
+    // 가입 때 "카카오톡으로도 받기: 예" → 번호 입력 화면으로 (아직 안 보냈을 때)
+    if (opts.signedUp && opts.notify && !notify && hasReport) setView({ kind: 'notify' })
   }
+
+  // [결과 저장하기] 아래 표시: 무엇으로 남겼는지
+  const savedParts = [notify ? (notify.status === 'sent' ? '카카오톡' : '알림함') : null, saved ? '계정' : null].filter(
+    Boolean,
+  )
+  const savedLabel = savedParts.length ? `저장됨 · ${savedParts.join('·')}` : null
 
   // 하단 메뉴바: 탭 첫 화면·주소 화면·리포트 본문에서만 (진행 중인 흐름·입력 화면에서는 숨김)
   const navTab: NavTab | null =
     screen === 'explore'
       ? 'explore'
-      : screen === 'experts'
+      : screen === 'experts' || screen === 'expertDetail' || screen === 'booking'
         ? 'experts'
         : screen === 'settings'
           ? 'settings'
@@ -261,6 +290,22 @@ function Flow({ screen, setScreen }: { screen: Screen; setScreen: (s: Screen) =>
     <>
       {renderScreen()}
       {navTab && <BottomNav active={navTab} onSelect={selectTab} toast={toast} />}
+      {saveSheet && (
+        <SaveSheet
+          kakao={notify ? { status: notify.status, maskedPhone: notify.maskedPhone } : null}
+          accountSaved={saved}
+          onClose={() => setSaveSheet(false)}
+          onKakao={() => {
+            setSaveSheet(false)
+            setView({ kind: notify ? 'notified' : 'notify' })
+          }}
+          onAccount={() => {
+            setSaveSheet(false)
+            if (saved) showToast('이미 내 계정에 저장한 매물이에요')
+            else saveProperty()
+          }}
+        />
+      )}
       {authOpen && <AuthModal failNext={failNext} onClose={() => setAuthOpen(null)} onLoggedIn={onLoggedIn} />}
     </>
   )
@@ -278,11 +323,73 @@ function Flow({ screen, setScreen }: { screen: Screen; setScreen: (s: Screen) =>
           />
         )
       case 'experts':
-        return <ExpertsScreen onSoon={() => showToast(NAV_SOON)} />
+        return (
+          <ExpertsScreen
+            onOpen={(id) => {
+              setExpertId(id)
+              setScreen('expertDetail')
+            }}
+          />
+        )
+      case 'expertDetail':
+      case 'booking':
+      case 'payment':
+      case 'booked': {
+        const expert = expertId ? getExpert(expertId) : undefined
+        if (!expert) return <ExpertsScreen onOpen={(id) => (setExpertId(id), setScreen('expertDetail'))} />
+        const addr = draft.addressId ? getAddress(draft.addressId) : undefined
+        const propertyLabel =
+          hasReport && addr ? `${addr.buildingName} · ${draft.dealType ?? '매매'}` : '예시 매물 · 전세 3억 원'
+        const questions = phase.kind === 'done' && hasReport ? buildReportView(phase.result).questions : []
+        if (screen === 'expertDetail')
+          return (
+            <ExpertDetailScreen expert={expert} onBack={() => setScreen('experts')} onBook={() => setScreen('booking')} />
+          )
+        if (screen === 'booking' || !booking)
+          return (
+            <BookingScreen
+              expert={expert}
+              propertyLabel={propertyLabel}
+              questions={questions}
+              onBack={() => setScreen('expertDetail')}
+              onSoon={() => showToast(NAV_SOON)}
+              onNext={(b) => {
+                setBooking(b)
+                setScreen('payment')
+              }}
+            />
+          )
+        if (screen === 'payment')
+          return (
+            <PaymentScreen
+              expert={expert}
+              booking={booking}
+              propertyLabel={propertyLabel}
+              questionCount={questions.length}
+              onBack={() => setScreen('booking')}
+              onPay={async () => {
+                await payMock({ fail: failNext })
+                setBookings((bs) => [...bs, booking])
+                setScreen('booked')
+              }}
+            />
+          )
+        return (
+          <ConfirmedScreen
+            expert={expert}
+            booking={booking}
+            propertyLabel={propertyLabel}
+            onBack={() => setScreen('experts')}
+            onCalendar={() => showToast(NAV_SOON)}
+            onHistory={() => setScreen('settings')}
+          />
+        )
+      }
       case 'settings':
         return (
           <SettingsScreen
             account={account}
+            bookings={bookings.map((b) => `${b.dateLong} ${b.time} · ${getExpert(b.expertId)?.name ?? ''} · 결제 완료`)}
             onLogin={() => setAuthOpen('plain')}
             onLogout={() => {
               setAccount(null)
@@ -358,10 +465,9 @@ function Flow({ screen, setScreen }: { screen: Screen; setScreen: (s: Screen) =>
               regenerating={pending}
               onAnotherAddress={anotherAddress}
               onAsk={ask}
-              notify={notify ? { status: notify.status, maskedPhone: notify.maskedPhone } : null}
-              onNotify={() => setView({ kind: notify ? 'notified' : 'notify' })}
-            saved={saved}
-            onSave={saveProperty}
+              savedLabel={savedLabel}
+              onSaveResult={() => setSaveSheet(true)}
+              onConsult={() => setScreen('experts')}
             />
           )
         }

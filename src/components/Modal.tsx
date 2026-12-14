@@ -9,7 +9,10 @@ export function Modal({
   labelledBy,
   onClose,
   children,
+  variant = 'dialog',
 }: {
+  /** dialog: 가운데 창, sheet: 아래에서 올라오는 선택 창 */
+  variant?: 'dialog' | 'sheet'
   labelledBy: string
   onClose: () => void
   children: ReactNode
@@ -24,8 +27,11 @@ export function Modal({
 
   const root = typeof document !== 'undefined' ? document.getElementById('modal-root') : null
   const node = (
-    <div className="modal-backdrop" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div ref={ref} className="modal" role="dialog" aria-modal="true" aria-labelledby={labelledBy}>
+    <div
+      className={`modal-backdrop modal-backdrop--${variant}`}
+      onClick={(e) => e.target === e.currentTarget && onClose()}
+    >
+      <div ref={ref} className={`modal modal--${variant}`} role="dialog" aria-modal="true" aria-labelledby={labelledBy}>
         <button type="button" className="modal__close" aria-label="닫기" onClick={onClose}>
           <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
             <path d="M2 2l12 12M14 2 2 14" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />

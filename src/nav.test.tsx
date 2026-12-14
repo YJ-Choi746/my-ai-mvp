@@ -56,7 +56,7 @@ describe('하단 메뉴바', () => {
     expect(screen.getByRole('button', { name: '무료 진단 받기' })).toBeTruthy()
   })
 
-  it('전문가 찾기: 조건 칩·전문가 2명, 프로필 버튼은 "준비 중이에요" 토스트', async () => {
+  it('전문가 찾기: 조건 칩·전문가 2명, 프로필 버튼은 전문가 상세로', async () => {
     const user = setup()
     await user.click(within(demo()).getByRole('button', { name: '예시 데이터 채우기' }))
     await user.click(navBtn('전문가 찾기'))
@@ -65,9 +65,7 @@ describe('하단 메뉴바', () => {
     expect(screen.getByRole('heading', { name: '김민수 전문가' })).toBeTruthy()
     expect(screen.getByRole('heading', { name: '이지현 전문가' })).toBeTruthy()
     await user.click(screen.getAllByRole('button', { name: '프로필 및 예약 가능 시간 보기' })[0])
-    expect(within(nav()).getByRole('status').textContent).toBe('준비 중이에요')
-    await advance(2100)
-    expect(within(nav()).queryByRole('status')).toBeNull()
+    expect(screen.getByRole('heading', { name: '전문가 상세' })).toBeTruthy()
   })
 
   it('설정: 로그인 전에는 로그아웃·회원탈퇴가 없고, 로그인하면 이름과 로그아웃이 보인다', async () => {

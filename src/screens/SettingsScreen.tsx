@@ -10,11 +10,14 @@ const SECTIONS: { title: string; items: string[] }[] = [
 
 export function SettingsScreen({
   account,
+  bookings,
   onLogin,
   onLogout,
   onSoon,
 }: {
   account: { email: string } | null
+  /** 신청 내역 (상담 예약) 요약 문구 */
+  bookings: string[]
   onLogin: () => void
   onLogout: () => void
   onSoon: () => void
@@ -45,13 +48,27 @@ export function SettingsScreen({
                 .filter((it) => account || (it !== '로그아웃' && it !== '회원탈퇴'))
                 .map((it) => (
                   <li key={it}>
-                    <button type="button" className="settings__item" onClick={it === '로그아웃' ? onLogout : onSoon}>
-                      <span>{it}</span>
+                    <button
+                      type="button"
+                      className="settings__item"
+                      onClick={it === '로그아웃' ? onLogout : it === '신청 내역' && bookings.length ? undefined : onSoon}
+                    >
+                      <span>
+                        {it}
+                        {it === '신청 내역' && bookings.length > 0 && ` · ${bookings.length}건`}
+                      </span>
                       <span aria-hidden="true">›</span>
                     </button>
                   </li>
                 ))}
             </ul>
+            {s.title === '서비스' && bookings.length > 0 && (
+              <ul className="settings__bookings" aria-label="상담 예약 내역">
+                {bookings.map((b) => (
+                  <li key={b}>{b}</li>
+                ))}
+              </ul>
+            )}
           </section>
         ))}
       </main>
