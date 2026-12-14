@@ -92,7 +92,8 @@ const advance = (ms: number) =>
     await vi.advanceTimersByTimeAsync(ms)
   })
 
-async function openReport(user: User, search?: string) {
+/** 매니저 무료 질문은 데이터 부족·오류 리포트에서만 (기본: 성수이로 = 데이터 부족) */
+async function openReport(user: User, search: string | undefined = '성수이로') {
   await user.click(within(demo()).getByRole('button', { name: '예시 데이터 채우기' }))
   if (search) {
     await user.click(screen.getByRole('button', { name: '다시 찾기' }))
@@ -114,6 +115,7 @@ const unknownItem = (label: string) =>
     .getAllByRole('listitem')
     .find((li) => li.querySelector('strong')?.textContent === label)!
 
+const managerBtn = () => screen.getByRole('button', { name: '매니저에게 무료로 물어보기' })
 const typeBtn = (t: string) => screen.getByRole('button', { name: new RegExp(`^${t}`) })
 const next = () => screen.getByRole('button', { name: '다음' })
 const phoneInput = () => screen.getByLabelText('휴대폰 번호') as HTMLInputElement
@@ -121,8 +123,9 @@ const consentBox = () => screen.getByRole('checkbox', { name: /개인정보 수�
 const sendBtn = () => screen.getByRole('button', { name: /질문 보내기|질문을 보내는 중/ })
 
 /** 항목에서 질문 → 2단계 → 3단계 입력까지 */
-async function fillQuestion(user: User, label = '임차인 계약 조건', phone = '01012345678') {
-  await user.click(within(unknownItem(label)).getByRole('button', { name: '전문가에게 질문' }))
+async function fillQuestion(user: User, type = '데이터', phone = '01012345678') {
+  await user.click(managerBtn())
+  if (type !== '데이터') await user.click(typeBtn(type))
   await user.click(next())
   await user.type(screen.getByLabelText('질문 내용'), '임차인 계약 기간이 언제까지인가요?')
   await user.click(next())
@@ -144,40 +147,59 @@ describe('질문 흐름 (화면)', () => {
   })
 
   it.each([
-    ['① 정상', undefined],
+    ['① 정상', null],
     ['② 데이터 부족', '성수이로'],
     ['③ Fallback', '도산대로'],
-  ])('%s 리포트: 고지 위에 미확인 항목 3개 이상 + 각 [전문가에게 질문] (tasks 1.2)', async (_, search) => {
+  ])('%s 리포트: 고지 위에 미확인 항목 3개 이상 + 각 [전문가 상담 예약] (tasks 1.2)', async (_, search) => {
     const user = setup()
-    await openReport(user, search)
+    await openReport(user, search ?? undefined)
     const list = screen.getByRole('list', { name: '이 진단이 모르는 것' })
     const items = within(list).getAllByRole('listitem')
     expect(items.length).toBeGreaterThanOrEqual(3)
-    for (const li of items) expect(within(li).getByRole('button', { name: '전문가에게 질문' })).toBeTruthy()
+    for (const li of items) expect(within(li).getByRole('button', { name: '전문가 상담 예약' })).toBeTruthy()
     const disclaimer = screen.getByText(DISCLAIMER)
     expect(list.compareDocumentPosition(disclaimer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
-  it('항목에서 들어오면 "…에 대한 질문" + 추천 유형 선택, 유형은 바꿀 수 있다 · 유형 3종 설명 (tasks 2.1, 2.3)', async () => {
+  it('정상 리포트에는 매니저 무료 질문이 없고, 미확인 항목은 전문가 예약으로 (항목 이름이 추가 질문에 채워짐)', async () => {
+    const user = setup()
+    await openReport(user, undefined)
+    await user.click(screen.getByRole('button', { name: '다른 건물 진단하기' }))
+    await user.click(within(demo()).getByRole('button', { name: '예시 데이터 채우기' }))
+    await user.click(screen.getByRole('button', { name: '무료 진단 받기' }))
+    await advance(3100)
+    await act(async () => {
+      screen.getByRole('button', { name: '리포트 보기' }).click()
+    })
+    expect(screen.queryByRole('button', { name: '매니저에게 무료로 물어보기' })).toBeNull()
+    await user.click(within(unknownItem('주변 개발 계획')).getByRole('button', { name: '전문가 상담 예약' }))
+    expect(screen.getByRole('heading', { name: '전문가 찾기' })).toBeTruthy()
+    await user.click(screen.getAllByRole('button', { name: '프로필 및 예약 가능 시간 보기' })[0])
+    await user.click(screen.getByRole('button', { name: '상담 예약하기' }))
+    expect((screen.getByLabelText('추가 질문') as HTMLTextAreaElement).value).toBe('주변 개발 계획에 대해 상담받고 싶어요.')
+  })
+
+  it('데이터 부족 리포트의 [매니저에게 무료로 물어보기] 에서 들어오면 데이터 유형 선택, 유형은 바꿀 수 있다 · 유형 3종 설명 (tasks 2.1, 2.3)', async () => {
     const user = setup()
     await openReport(user)
-    await user.click(within(unknownItem('주변 개발 계획')).getByRole('button', { name: '전문가에게 질문' }))
-    expect(screen.getByText('주변 개발 계획에 대한 질문')).toBeTruthy()
+    await user.click(managerBtn())
+
     expect(screen.getByText(/1\/3/)).toBeTruthy()
-    expect(typeBtn('가격·거래').getAttribute('aria-pressed')).toBe('true')
+    expect(typeBtn('데이터').getAttribute('aria-pressed')).toBe('true')
     expect(typeBtn('데이터').textContent).toContain('빌디 매니저가 24시간 안에 무료로 답해요')
     expect(typeBtn('가격·거래').textContent).toContain('공인중개사 자격이 있는 빌디 매니저')
     expect(typeBtn('가격·거래').textContent).toContain('가격은 범위와 비교 거래로만 알려 드려요')
     expect(typeBtn('세금·법률').textContent).toContain('빌디는 직접 답하지 않고 제휴 전문가를 안내해요')
-    await user.click(typeBtn('데이터'))
-    expect(typeBtn('데이터').getAttribute('aria-pressed')).toBe('true')
-    expect(typeBtn('가격·거래').getAttribute('aria-pressed')).toBe('false')
+    await user.click(typeBtn('가격·거래'))
+    expect(typeBtn('가격·거래').getAttribute('aria-pressed')).toBe('true')
+    expect(typeBtn('데이터').getAttribute('aria-pressed')).toBe('false')
   })
 
   it('세금·법률을 고르면 파트너 안내만, 질문·연락처 입력란 없음 (tasks 2.3)', async () => {
     const user = setup()
     await openReport(user)
-    await user.click(within(unknownItem('취득세·보유세 부담')).getByRole('button', { name: '전문가에게 질문' }))
+    await user.click(managerBtn())
+    await user.click(typeBtn('세금·법률'))
     expect(typeBtn('세금·법률').getAttribute('aria-pressed')).toBe('true')
     await user.click(next())
     expect(screen.getByText(PARTNER_TEXT)).toBeTruthy()
@@ -190,7 +212,7 @@ describe('질문 흐름 (화면)', () => {
   it('질문 500자 제한: 빈 입력이면 [다음] 비활성, 초과 붙여 넣기는 500자까지, 개인정보 안내 (tasks 2.4)', async () => {
     const user = setup()
     await openReport(user)
-    await user.click(within(unknownItem('임차인 계약 조건')).getByRole('button', { name: '전문가에게 질문' }))
+    await user.click(managerBtn())
     await user.click(next())
     expect(screen.getByText(/2\/3/)).toBeTruthy()
     expect(next()).toHaveProperty('disabled', true)
@@ -210,7 +232,7 @@ describe('질문 흐름 (화면)', () => {
   it('잘못된 번호 오류 문구 + 아이콘, 동의 전 [질문 보내기] 비활성, [내용 보기] (tasks 2.5)', async () => {
     const user = setup()
     await openReport(user)
-    await user.click(within(unknownItem('임차인 계약 조건')).getByRole('button', { name: '전문가에게 질문' }))
+    await user.click(managerBtn())
     await user.click(next())
     await user.type(screen.getByLabelText('질문 내용'), '질문')
     await user.click(next())
@@ -268,7 +290,7 @@ describe('질문 흐름 (화면)', () => {
     expect(document.body.textContent).toContain('24시간 안에 답변이 오면 알림톡으로 알려 드려요')
     const sent = screen.getByRole('heading', { name: '보낸 질문' }).parentElement!
     expect(sent.textContent).toContain('데이터')
-    expect(sent.textContent).toContain('임차인 계약 조건')
+    expect(sent.textContent).toContain('임차인 계약 기간이 언제까지인가요?')
     expect(sent.textContent).toContain('임차인 계약 기간이 언제까지인가요?')
     expect(sent.textContent).toContain('010-****-5678')
     expect(document.body.innerHTML).not.toContain('01012345678')
@@ -306,22 +328,17 @@ describe('질문 흐름 (화면)', () => {
     await advance(900)
     await user.click(screen.getByRole('button', { name: '리포트로 돌아가기' }))
 
-    await user.click(within(unknownItem('주변 개발 계획')).getByRole('button', { name: '전문가에게 질문' }))
+    await user.click(managerBtn())
     expect(screen.queryByRole('heading', { name: '전문가에게 질문' })).toBeNull()
     expect(screen.getByText(ALREADY_SENT)).toBeTruthy()
-    expect(screen.getByRole('heading', { name: '보낸 질문' }).parentElement!.textContent).toContain('임차인 계약 조건')
+    expect(screen.getByRole('heading', { name: '보낸 질문' }).parentElement!.textContent).toContain('임차인 계약 기간이 언제까지인가요?')
     expect(screen.getByRole('button', { name: '심층 질문 5,000원 · 대기 신청' })).toBeTruthy()
 
     // 새 진단을 하면 다시 1개
     await user.click(screen.getByRole('button', { name: '리포트로 돌아가기' }))
     await user.click(screen.getByRole('button', { name: '다른 건물 진단하기' }))
-    await user.click(within(demo()).getByRole('button', { name: '예시 데이터 채우기' }))
-    await user.click(screen.getByRole('button', { name: '무료 진단 받기' }))
-    await advance(3100)
-    await act(async () => {
-      screen.getByRole('button', { name: '리포트 보기' }).click()
-    })
-    await user.click(within(unknownItem('주변 개발 계획')).getByRole('button', { name: '전문가에게 질문' }))
+    await openReport(user)
+    await user.click(managerBtn())
     expect(screen.getByRole('heading', { name: '전문가에게 질문' })).toBeTruthy()
   })
 
@@ -331,7 +348,7 @@ describe('질문 흐름 (화면)', () => {
     const arrive = () => within(demo()).getByRole('button', { name: '답변 도착 체험' })
     expect(arrive()).toHaveProperty('disabled', true) // 질문 전
 
-    await fillQuestion(user, '주변 개발 계획')
+    await fillQuestion(user, '가격·거래')
     await user.click(sendBtn())
     await advance(900)
     expect(screen.queryByRole('heading', { name: /답변/ })).toBeNull()
@@ -341,7 +358,8 @@ describe('질문 흐름 (화면)', () => {
     expect(card.textContent).toContain('시연용 예시 답변')
     expect(card.textContent).toContain('빌디 매니저 · 공인중개사')
     expect(card.textContent).toMatch(/오늘 오전 \d+:\d+/)
-    expect(card.textContent).toContain('38억 ~ 44억 원')
+    // 데이터 부족 건물이라 가격 범위 없이 비교 거래만 (tasks 3.2)
+    expect(card.textContent).not.toMatch(/\d+억 ~ \d+억 원/)
     expect(within(card).getAllByRole('listitem')).toHaveLength(3)
     // 금액은 범위·비교 거래 안에서만
     const walker = document.createTreeWalker(card, NodeFilter.SHOW_TEXT)

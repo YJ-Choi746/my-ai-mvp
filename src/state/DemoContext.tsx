@@ -1,3 +1,4 @@
+import type { LoadFailCode } from '../screens/ErrorScreen'
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react'
 import { SAMPLE_DRAFT, getAddress } from '../mocks/addresses'
 import type { BuildingType, DealType } from '../mocks/types'
@@ -26,6 +27,9 @@ interface DemoState {
   /** [오류 Fallback 체험] — 켜져 있는 동안 진단은 AI 설명 실패로 처리 */
   failNext: boolean
   setFailNext: (on: boolean) => void
+  /** [진단 로딩 실패 체험] — 다음 진단 1번을 이 종류로 실패시킨다 (null = 끔) */
+  loadFail: LoadFailCode | null
+  setLoadFail: (c: LoadFailCode | null) => void
 }
 
 const Ctx = createContext<DemoState | null>(null)
@@ -33,6 +37,7 @@ const Ctx = createContext<DemoState | null>(null)
 export function DemoProvider({ children, onSampleFilled }: { children: ReactNode; onSampleFilled?: () => void }) {
   const [draft, setDraftState] = useState<Draft>(EMPTY_DRAFT)
   const [failNext, setFailNext] = useState(false)
+  const [loadFail, setLoadFail] = useState<LoadFailCode | null>(null)
 
   const setDraft = useCallback((next: Partial<Draft>) => setDraftState((d) => ({ ...d, ...next })), [])
   const resetDraft = useCallback(() => setDraftState(EMPTY_DRAFT), [])
@@ -42,8 +47,8 @@ export function DemoProvider({ children, onSampleFilled }: { children: ReactNode
   }, [onSampleFilled])
 
   const value = useMemo(
-    () => ({ draft, setDraft, resetDraft, fillSample, failNext, setFailNext }),
-    [draft, setDraft, resetDraft, fillSample, failNext],
+    () => ({ draft, setDraft, resetDraft, fillSample, failNext, setFailNext, loadFail, setLoadFail }),
+    [draft, setDraft, resetDraft, fillSample, failNext, loadFail],
   )
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }

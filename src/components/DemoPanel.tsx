@@ -1,3 +1,4 @@
+import { LOAD_FAIL_OPTIONS } from '../screens/ErrorScreen'
 import { useState, useSyncExternalStore } from 'react'
 import { useDemo } from '../state/DemoContext'
 import { getEvents, subscribeEvents } from '../state/events'
@@ -12,7 +13,7 @@ type Tab = 'demo' | 'error'
  * (app-shell 요구사항: 예시 데이터 채우기 · 오류 Fallback 체험 토글 · 시연 컨트롤은 흐름을 가리지 않음)
  */
 export function DemoPanel() {
-  const { fillSample, failNext, setFailNext } = useDemo()
+  const { fillSample, failNext, setFailNext, loadFail, setLoadFail } = useDemo()
   const { sent, answerArrived, arriveAnswer } = useQuestion()
   const eventCount = useSyncExternalStore(subscribeEvents, () => getEvents().length)
   const [open, setOpen] = useState(false)
@@ -111,6 +112,20 @@ export function DemoPanel() {
                   onChange={(e) => setFailNext(e.target.checked)}
                 />
               </label>
+              <fieldset className="demo__fails">
+                <legend>
+                  진단 로딩 실패 체험
+                  <span className="caption" style={{ display: 'block' }}>
+                    고르면 다음 진단 1번이 그 이유로 실패하고 토스트가 떠요
+                  </span>
+                </legend>
+                {[{ code: null, label: '끔' }, ...LOAD_FAIL_OPTIONS].map((o) => (
+                  <label key={o.label}>
+                    <input type="radio" name="load-fail" checked={loadFail === o.code} onChange={() => setLoadFail(o.code)} />
+                    {o.label}
+                  </label>
+                ))}
+              </fieldset>
             </div>
           )}
         </div>

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { EXPERTS, formatWon } from '../mocks/experts'
+import { EXPERTS, MIN_PRICE, formatWon } from '../mocks/experts'
 
 /**
  * 전문가 찾기 (Figma D1-3 전문가 찾기 249:1093)
@@ -54,7 +54,7 @@ export function ExpertsScreen({ onOpen }: { onOpen: (expertId: string) => void }
                 </div>
               </div>
               <p className="expert__stats">{e.stats}</p>
-              <p className="expert__price">상담 {formatWon(e.price)}</p>
+              <p className="expert__price">상담 {formatWon(MIN_PRICE)}부터</p>
               <button type="button" className="btn btn--secondary" onClick={() => onOpen(e.id)}>
                 프로필 및 예약 가능 시간 보기
               </button>

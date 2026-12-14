@@ -148,7 +148,7 @@ describe('장면 ② AI 결과', () => {
     // 예비 복사(숨은 입력란)도 막힌 브라우저
     Object.defineProperty(document, 'execCommand', { value: () => false, configurable: true })
     await user.click(screen.getByRole('button', { name: '질문 3가지 모두 복사' }))
-    expect(screen.getByText(COPY_FAIL)).toBeTruthy()
+    expect(await screen.findByText(COPY_FAIL)).toBeTruthy()
   })
 
   it('참고 정보 고지는 화면 하단 고정 영역에 있다', async () => {
@@ -175,8 +175,8 @@ describe('장면 ③ AI 오류 Fallback', () => {
     expect(within(alert).getByText(TEMPLATE_NOTE)).toBeTruthy()
     expect(within(within(alert).getByRole('list', { name: '핵심 3줄 요약' })).getAllByRole('listitem')).toHaveLength(3)
 
-    // 전문가에게 묻기 → 질문 화면
+    // 전문가에게 묻기 → 전문가 찾기 (매니저 무료 질문은 데이터 부족 때만)
     await user.click(within(alert).getByRole('button', { name: '전문가에게 묻기' }))
-    expect(screen.getByRole('heading', { name: /질문/ })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: '전문가 찾기' })).toBeTruthy()
   })
 })

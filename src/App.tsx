@@ -24,6 +24,8 @@ import { QuestionScreen, type QuestionEntry } from './screens/QuestionScreen'
 import { SentScreen } from './screens/SentScreen'
 import { ReportScreen } from './screens/ReportScreen'
 import { SaveSheet } from './screens/SaveSheet'
+import { ListingModal } from './screens/ListingModal'
+import { LISTINGS, suggestListings } from './mocks/listings'
 import { SettingsScreen } from './screens/SettingsScreen'
 import { SplashScreen } from './screens/SplashScreen'
 import { DemoProvider, useDemo } from './state/DemoContext'
@@ -87,7 +89,7 @@ export default function App() {
 
 function errorMessage(e: unknown): string {
   if (e instanceof DiagnoseError) {
-    if (e.code === 'NETWORK' || e.code === 'TIMEOUT') return ERROR_TEXT[e.code]
+    if (e.code in ERROR_TEXT) return ERROR_TEXT[e.code as keyof typeof ERROR_TEXT]
     return e.message
   }
   return ERROR_TEXT.NETWORK
@@ -110,7 +112,7 @@ function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
 }
 
 function Flow({ screen, setScreen }: { screen: Screen; setScreen: (s: Screen) => void }) {
-  const { draft, setDraft, failNext } = useDemo()
+  const { draft, setDraft, failNext, loadFail, setLoadFail } = useDemo()
   const question = useQuestion()
   const [phase, setPhase] = useState<Phase>({ kind: 'loading', step: 0 })
   const [view, setView] = useState<ReportView>({ kind: 'report' })
@@ -121,10 +123,14 @@ function Flow({ screen, setScreen }: { screen: Screen; setScreen: (s: Screen) =>
   const [savedIds, setSavedIds] = useState<string[]>([])
   const [authOpen, setAuthOpen] = useState<null | 'save' | 'plain'>(null)
   const [saveSheet, setSaveSheet] = useState(false)
+  // 데이터 부족 리포트의 추천 매물 상세
+  const [listingId, setListingId] = useState<string | null>(null)
   // 전문가 상담 여정 (메모리에만)
   const [expertId, setExpertId] = useState<string | null>(null)
   const [booking, setBooking] = useState<Booking | null>(null)
   const [bookings, setBookings] = useState<Booking[]>([])
+  // 리포트 미확인 항목에서 들어오면 예약의 "추가 질문" 에 미리 채움
+  const [consultTopic, setConsultTopic] = useState('')
   // 메뉴바 위 짧은 안내 (2초)
   const [toast, setToast] = useState<{ id: number; text: string } | null>(null)
   const showToast = useCallback((text: string) => setToast({ id: Date.now(), text }), [])
@@ -155,29 +161,42 @@ function Flow({ screen, setScreen }: { screen: Screen; setScreen: (s: Screen) =>
     setView({ kind: 'report' })
     setScreen('diagnosis')
     setPhase({ kind: 'loading', step: 0 })
+    // [진단 로딩 실패 체험]: 다음 1번만 그 이유로 실패
+    const planned = loadFail
+    if (planned) setLoadFail(null)
     const cancelled = new Promise<never>((_, reject) => {
       cancelRef.current = () => reject(new Error('cancelled'))
     })
     try {
       const result = await Promise.race([
         withTimeout(
-          diagnose(draft.addressId, {
+          (planned
+            ? new Promise<never>((_, reject) =>
+                setTimeout(() => reject(new DiagnoseError(planned, ERROR_TEXT[planned])), 1200),
+              )
+            : Promise.resolve()
+          ).then(() => diagnose(draft.addressId!, {
             forceAiFailure: failNext,
             onStep: (step) => {
               if (id === runId.current) setPhase({ kind: 'loading', step })
             },
-          }),
+          })),
           DIAGNOSIS_TIMEOUT_MS,
         ),
         cancelled,
       ])
       if (id === runId.current) setPhase({ kind: 'done', result, opened: false })
     } catch (e) {
-      if (id === runId.current) setPhase({ kind: 'error', message: errorMessage(e) })
+      if (id === runId.current) {
+        const message = errorMessage(e)
+        setPhase({ kind: 'error', message })
+        // 진단서 로딩 실패는 토스트로도 알림
+        if (!(e instanceof Error && e.message === 'cancelled')) showToast(message)
+      }
     } finally {
       cancelRef.current = null
     }
-  }, [draft.addressId, failNext, setScreen, question.reset])
+  }, [draft.addressId, failNext, loadFail, setLoadFail, setScreen, question.reset, showToast])
 
   const [run, pending] = useSingleFlight(startDiagnosis)
 
@@ -290,6 +309,22 @@ function Flow({ screen, setScreen }: { screen: Screen; setScreen: (s: Screen) =>
     <>
       {renderScreen()}
       {navTab && <BottomNav active={navTab} onSelect={selectTab} toast={toast} />}
+      {!navTab && toast && (
+        <div key={toast.id} className="float-toast" role="status">
+          <p className="toast">{toast.text}</p>
+        </div>
+      )}
+      {listingId && LISTINGS.some((a) => a.id === listingId) && (
+        <ListingModal
+          address={LISTINGS.find((a) => a.id === listingId)!}
+          onClose={() => setListingId(null)}
+          onDiagnose={() => {
+            setDraft({ addressId: listingId })
+            setListingId(null)
+            setScreen('address')
+          }}
+        />
+      )}
       {saveSheet && (
         <SaveSheet
           kakao={notify ? { status: notify.status, maskedPhone: notify.maskedPhone } : null}
@@ -351,6 +386,7 @@ function Flow({ screen, setScreen }: { screen: Screen; setScreen: (s: Screen) =>
               expert={expert}
               propertyLabel={propertyLabel}
               questions={questions}
+              initialExtra={consultTopic}
               onBack={() => setScreen('expertDetail')}
               onSoon={() => showToast(NAV_SOON)}
               onNext={(b) => {
@@ -467,7 +503,12 @@ function Flow({ screen, setScreen }: { screen: Screen; setScreen: (s: Screen) =>
               onAsk={ask}
               savedLabel={savedLabel}
               onSaveResult={() => setSaveSheet(true)}
-              onConsult={() => setScreen('experts')}
+              suggestions={draft.addressId ? suggestListings(draft.addressId) : []}
+              onOpenListing={setListingId}
+              onConsult={(topic) => {
+                setConsultTopic(topic ? `${topic}에 대해 상담받고 싶어요.` : '')
+                setScreen('experts')
+              }}
             />
           )
         }

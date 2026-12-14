@@ -81,7 +81,7 @@ describe('앱 틀과 시연 컨트롤 (app-shell-and-demo)', () => {
     await user.click(startBtn())
 
     const alert = await screen.findByRole('alert')
-    expect(alert.textContent).toContain('연결이 끊겼어요')
+    expect(alert.textContent).toContain('인터넷 연결이 끊겨 진단 자료를 받아 오지 못했어요')
     expect(alert.textContent).toContain('다른 건물 진단하기')
     await user.click(within(alert).getByRole('button', { name: '다시 시도' }))
     await finishDiagnosis()

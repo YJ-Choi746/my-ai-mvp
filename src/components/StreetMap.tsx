@@ -37,8 +37,8 @@ export function StreetMap({
   onSelect: (id: string) => void
 }) {
   return (
-    <svg className="street-map" viewBox="0 0 390 470" preserveAspectRatio="xMidYMin slice" aria-hidden="true">
-      <rect className="street-map__ground" width="390" height="470" />
+    <svg className="street-map" viewBox="0 0 390 760" preserveAspectRatio="xMidYMin slice" aria-hidden="true">
+      <rect className="street-map__ground" width="390" height="760" />
       <g transform="rotate(-38 195 235)">
         <path className="street-map__edge street-map__edge--main" d={MAIN_ROADS} />
         <path className="street-map__edge" d={SMALL_ROADS} />
@@ -58,7 +58,6 @@ export function StreetMap({
           <text x="-20" y="423">street name</text>
         </g>
       </g>
-      <path className="street-map__artery" d="M352 -10 C356 60 362 120 372 170 S392 230 398 260" />
       {pins.map((p, i) => {
         const s = PIN_SPOTS[i % PIN_SPOTS.length]
         return <Pin key={p.id} x={s.x} y={s.y} on={p.id === selected} onClick={() => onSelect(p.id)} />

@@ -1,7 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { SheetScreen } from '../components/Layout'
 import { ActionButton } from '../components/States'
-import { BOOKING_TIMES, bookingDates, formatWon, type Expert } from '../mocks/experts'
+import { PLANS, bookingDates, formatWon, getPlan, type Expert, type PlanId } from '../mocks/experts'
 
 /**
  * 전문가 상담 여정 (Figma D1-3-2 전문가 상세 → D1-3-3 상담 예약 → D1-3-4 결제 확인 → D1-3-5 상담 확정)
@@ -13,6 +14,7 @@ export interface Booking {
   dateLong: string
   time: string
   extra: string
+  plan: PlanId
 }
 
 const PERSON = (
@@ -75,8 +77,8 @@ export function ExpertDetailScreen({ expert, onBack, onBook }: { expert: Expert;
     <SheetScreen title="전문가 상세" onBack={onBack} footer={<ActionButton onClick={onBook}>상담 예약하기</ActionButton>}>
       <section className="card card--group consult-card" aria-label="전문가 소개">
         <InfoRow icon={PERSON} title={expert.name} sub={expert.detailSub} />
-        <span className="consult-tag">와이어프레임용 예시 프로필</span>
-        <p className="consult-text">{expert.intro}</p>
+        <span className="consult-tag">{expert.badge}</span>
+        <p className="consult-quote">{expert.intro}</p>
       </section>
       <dl className="consult-stats" aria-label="거래 및 상담 이력">
         <div>
@@ -102,11 +104,21 @@ export function ExpertDetailScreen({ expert, onBack, onBook }: { expert: Expert;
           ))}
         </ul>
       </section>
-      <div className="consult-price">
-        <span>상담 금액</span>
-        <strong>{formatWon(expert.price)}</strong>
-      </div>
-      <figure className="card card--group consult-review">
+      <section aria-labelledby="consult-price">
+        <h2 id="consult-price" className="consult-sub">
+          상담 금액
+        </h2>
+        <ul className="consult-prices">
+          {PLANS.map((p) => (
+            <li key={p.id}>
+              <span>{p.label}</span>
+              <strong>{formatWon(p.price)}</strong>
+            </li>
+          ))}
+        </ul>
+      </section>
+      <h2 className="consult-sub">고객 후기</h2>
+      <figure className="card consult-review">
         <blockquote>{expert.review.quote}</blockquote>
         <figcaption>{expert.review.who}</figcaption>
       </figure>
@@ -119,6 +131,7 @@ export function BookingScreen({
   expert,
   propertyLabel,
   questions,
+  initialExtra = '',
   onBack,
   onSoon,
   onNext,
@@ -127,14 +140,22 @@ export function BookingScreen({
   propertyLabel: string
   /** 진단 리포트의 상담 질문 (없으면 빈 배열) */
   questions: string[]
+  /** 리포트 미확인 항목에서 들어오면 미리 채우는 추가 질문 */
+  initialExtra?: string
   onBack: () => void
   onSoon: () => void
   onNext: (b: Booking) => void
 }) {
   const dates = bookingDates()
   const [date, setDate] = useState(dates[0].key)
-  const [time, setTime] = useState(BOOKING_TIMES[0])
-  const [extra, setExtra] = useState('')
+  const [time, setTime] = useState<string>(getPlan('package').times[0])
+  const [extra, setExtra] = useState(initialExtra)
+  const [plan, setPlan] = useState<PlanId>('package')
+  // 상담 종류마다 시간 단위가 다르다 (간단 질문 15분, 패키지 첫 상담 1시간)
+  const pickPlan = (id: PlanId) => {
+    setPlan(id)
+    setTime(getPlan(id).times[0])
+  }
   const picked = dates.find((d) => d.key === date) ?? dates[0]
 
   return (
@@ -148,13 +169,28 @@ export function BookingScreen({
             <br />
             결제가 완료되면 예약이 확정돼요.
           </p>
-          <ActionButton onClick={() => onNext({ expertId: expert.id, dateLong: picked.long, time, extra: extra.trim() })}>
+          <ActionButton onClick={() => onNext({ expertId: expert.id, dateLong: picked.long, time, extra: extra.trim(), plan })}>
             상담 예약하기
           </ActionButton>
         </>
       }
     >
       <InfoRow icon={PERSON} title={expert.name} sub={propertyLabel} />
+
+      <fieldset className="field">
+        <legend className="field__label">상담 종류</legend>
+        {PLANS.map((p) => (
+          <label key={p.id} className={`pay-method${plan === p.id ? ' is-on' : ''}`}>
+            <input type="radio" name="plan" checked={plan === p.id} onChange={() => pickPlan(p.id)} />
+            <span className="info-row__text plan-row">
+              <strong>
+                {p.label} <span className="plan-row__price">{formatWon(p.price)}</span>
+              </strong>
+              <span>{p.desc}</span>
+            </span>
+          </label>
+        ))}
+      </fieldset>
 
       <fieldset className="field">
         <legend className="field__label">상담 날짜</legend>
@@ -170,7 +206,7 @@ export function BookingScreen({
       <fieldset className="field">
         <legend className="field__label">예약 가능 시간</legend>
         <div className="slot-row">
-          {BOOKING_TIMES.map((t) => (
+          {getPlan(plan).times.map((t) => (
             <button key={t} type="button" className="slot" aria-pressed={t === time} onClick={() => setTime(t)}>
               {t}
             </button>
@@ -178,7 +214,11 @@ export function BookingScreen({
         </div>
       </fieldset>
 
-      <section className="card card--group consult-card" aria-label="첨부 질문지">
+      {plan === 'package' && (
+        <p className="consult-note">첫 상담 1시간 + 추가 상담 가능 · 추가 상담 일정은 첫 상담 때 전문가와 정해요.</p>
+      )}
+
+      <section className="card consult-card consult-card--pale" aria-label="첨부 질문지">
         {questions.length > 0 ? (
           <>
             <InfoRow icon={DOC} title="진단 질문지 첨부됨" sub={`진단 리포트의 질문 ${questions.length}개를 전달해요.`} />
@@ -231,6 +271,7 @@ export function PaymentScreen({
   /** 결제 Mock. 실패하면 throw */
   onPay: (method: 'card' | 'kakaopay') => Promise<void>
 }) {
+  const plan = getPlan(booking.plan)
   const [method, setMethod] = useState<'card' | 'kakaopay'>('card')
   const [agreeInfo, setAgreeInfo] = useState(false)
   const [agreeRefund, setAgreeRefund] = useState(false)
@@ -256,7 +297,7 @@ export function PaymentScreen({
       onBack={onBack}
       footer={
         <ActionButton disabled={!agreeInfo || !agreeRefund} pending={paying} pendingLabel="결제하는 중" onClick={() => void pay()}>
-          {formatWon(expert.price)} 결제하기
+          {formatWon(plan.price)} 결제하기
         </ActionButton>
       }
     >
@@ -272,9 +313,9 @@ export function PaymentScreen({
       <section className="card card--group consult-card" aria-label="결제 금액">
         <div className="consult-total">
           <span>최종 결제 금액</span>
-          <strong>{formatWon(expert.price)}</strong>
+          <strong>{formatWon(plan.price)}</strong>
         </div>
-        <p className="consult-text">전문가 상담 1회</p>
+        <p className="consult-text">전문가 상담 · {plan.label}</p>
       </section>
 
       <fieldset className="field">
@@ -340,6 +381,23 @@ const CONFETTI = Array.from({ length: 22 }, (_, i) => ({
   tone: i % 3,
 }))
 
+/** 축하 효과: 휴대폰 화면(#modal-root 층) 안에서만 터진다 */
+function Confetti() {
+  const root = document.getElementById('modal-root')
+  const bits = (
+    <div className="confetti" aria-hidden="true">
+      {CONFETTI.map((c, i) => (
+        <span
+          key={i}
+          className={`confetti__bit confetti__bit--${c.tone}`}
+          style={{ left: `${c.left}%`, animationDelay: `${c.delay}s`, animationDuration: `${c.dur}s`, rotate: `${c.rot}deg` }}
+        />
+      ))}
+    </div>
+  )
+  return root ? createPortal(bits, root) : bits
+}
+
 export function ConfirmedScreen({
   expert,
   booking,
@@ -363,17 +421,7 @@ export function ConfirmedScreen({
 
   return (
     <SheetScreen title="상담 확정" onBack={onBack} footer={<ActionButton onClick={onHistory}>예약 내역 보기</ActionButton>}>
-      {party && (
-        <div className="confetti" aria-hidden="true">
-          {CONFETTI.map((c, i) => (
-            <span
-              key={i}
-              className={`confetti__bit confetti__bit--${c.tone}`}
-              style={{ left: `${c.left}%`, animationDelay: `${c.delay}s`, animationDuration: `${c.dur}s`, rotate: `${c.rot}deg` }}
-            />
-          ))}
-        </div>
-      )}
+      {party && <Confetti />}
       <span className="modal__check consult-check" aria-hidden="true">
         <svg width="28" height="28" viewBox="0 0 24 24">
           <path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
@@ -388,8 +436,8 @@ export function ConfirmedScreen({
         <InfoRow icon={CALENDAR} title={`${booking.dateLong} ${booking.time}`} sub={`${expert.name} · 예시 일정`} />
         <InfoRow icon={BUILDING} title={propertyLabel} sub="진단 리포트와 질문지를 전달했어요." />
         <div className="consult-total">
-          <span>결제 완료</span>
-          <strong>{formatWon(expert.price)}</strong>
+          <span>결제 완료 · {getPlan(booking.plan).label}</span>
+          <strong>{formatWon(getPlan(booking.plan).price)}</strong>
         </div>
       </section>
 

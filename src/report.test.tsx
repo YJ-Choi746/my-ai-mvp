@@ -198,7 +198,10 @@ describe('진단 실패 처리', () => {
     const user = setup()
     await startWith(user)
     const alert = await screen.findByRole('alert')
-    expect(alert.textContent).toContain('연결이 끊겼어요. 입력하신 조건은 그대로 남아 있어요.')
+    expect(alert.textContent).toContain('인터넷 연결이 끊겨 진단 자료를 받아 오지 못했어요')
+    expect(alert.textContent).not.toContain('로딩 실패!')
+    // 토스트로도 알림
+    expect(screen.getByRole('status').textContent).toBe('로딩 실패! 네트워크를 확인해주세요')
     expect(alert.textContent).toContain('다른 건물 진단하기')
     expect(document.body.textContent).toContain('와우산로 120') // 주소 유지
 
@@ -214,7 +217,7 @@ describe('진단 실패 처리', () => {
     const user = setup()
     await startWith(user)
     await advance(DIAGNOSIS_TIMEOUT_MS + 10)
-    expect(screen.getByRole('alert').textContent).toContain('진단이 평소보다 오래 걸려요. 다시 시도해 주세요.')
+    expect(screen.getByRole('alert').textContent).toContain('정해진 시간 안에 끝나지 않았어요')
   })
 
   it('AI 설명 실패: 신호등·리스크·시세·출처는 그대로, 요약 자리에 원인 안내 + [다시 시도] + 대체 수단 (tasks 3.2)', async () => {
@@ -236,5 +239,26 @@ describe('진단 실패 처리', () => {
     await finish()
     expect(screen.queryByRole('alert')).toBeNull()
     expect(document.body.textContent).toContain('최근 3년 주변 거래가 꾸준해')
+  })
+
+  it.each([
+    ['네트워크 실패', '로딩 실패! 네트워크를 확인해주세요'],
+    ['AI 판정 실패', '로딩 실패! 창을 닫고 다시 시도해주세요'],
+    ['시간 초과', '로딩 실패! 시간이 초과되었습니다'],
+    ['권한 없음', '로딩 실패! 매니저에게 문의해주세요'],
+  ])('[진단 로딩 실패 체험] %s → 토스트 "%s", 다시 시도하면 정상 진단', async (label, text) => {
+    const user = setup()
+    await user.click(within(demo()).getByRole('tab', { name: '오류 체험' }))
+    await user.click(within(demo()).getByRole('radio', { name: label }))
+    await user.click(within(demo()).getByRole('tab', { name: '시연용' }))
+    await startWith(user)
+    await advance(1300)
+    expect(screen.getByRole('status').textContent).toBe(text)
+    // 화면에는 빨간 짧은 문구 대신 실패 이유
+    expect(screen.getByRole('alert').textContent).not.toContain(text)
+    expect(screen.getByRole('heading', { name: '왜 실패했나요?' })).toBeTruthy()
+    await user.click(within(screen.getByRole('alert')).getByRole('button', { name: '다시 시도' }))
+    await finish()
+    expect(screen.getByRole('heading', { name: '진단 리포트' })).toBeTruthy()
   })
 })

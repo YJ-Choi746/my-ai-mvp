@@ -37,11 +37,12 @@ describe('하단 메뉴바', () => {
       screen.getByRole('button', { name: '리포트 보기' }).click()
     })
     expect(navBtn('내 매물').getAttribute('aria-current')).toBe('page')
-    await user.click(screen.getAllByRole('button', { name: '전문가에게 질문' })[0])
-    expect(screen.queryByRole('navigation', { name: '주요 메뉴' })).toBeNull()
+    // 미확인 항목의 [전문가 상담 예약] → 전문가 찾기 탭
+    await user.click(screen.getAllByRole('button', { name: '전문가 상담 예약' })[0])
+    expect(navBtn('전문가 찾기').getAttribute('aria-current')).toBe('page')
   })
 
-  it('매물 탐색: 지도 위 검색창과 매물 카드, 고른 카드를 한 번 더 누르면 그 주소로 진단 준비', async () => {
+  it('매물 탐색: 지도 위 검색창과 매물 카드, 카드를 누르면 매물 상세 → [이 매물 진단하기] 로 진단 준비, 시트를 내리면 지도만', async () => {
     const user = setup()
     await user.click(within(demo()).getByRole('button', { name: '예시 데이터 채우기' }))
     await user.click(navBtn('매물 탐색'))
@@ -51,7 +52,18 @@ describe('하단 메뉴바', () => {
     const second = within(list).getAllByRole('button')[1]
     await user.click(second)
     expect(second.getAttribute('aria-pressed')).toBe('true')
-    await user.click(second)
+    const detail = screen.getByRole('dialog')
+    expect(detail.textContent).toContain('상세정보')
+    expect(detail.textContent).toContain('학군')
+    await user.click(within(detail).getByRole('button', { name: '닫기' }))
+    // 시트 손잡이: 누르면 목록이 접혀 지도가 커지고, 다시 누르면 펼쳐진다
+    const handle = screen.getByRole('button', { name: '목록 내리고 지도 크게 보기' })
+    await user.click(handle)
+    expect(handle.getAttribute('aria-expanded')).toBe('false')
+    expect(screen.queryByRole('list', { name: '주변 매물' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: '매물 목록 펼치기' }))
+    await user.click(within(screen.getByRole('list', { name: '주변 매물' })).getAllByRole('button')[1])
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: '이 매물 진단하기' }))
     expect(screen.getByRole('searchbox', { name: '진단할 건물 주소' })).toBeTruthy()
     expect(screen.getByRole('button', { name: '무료 진단 받기' })).toBeTruthy()
   })

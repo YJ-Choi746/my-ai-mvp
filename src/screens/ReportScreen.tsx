@@ -48,6 +48,8 @@ export function ReportScreen({
   savedLabel,
   onSaveResult,
   onConsult,
+  suggestions = [],
+  onOpenListing = () => {},
 }: {
   result: DiagnosisResult
   address: Address
@@ -56,14 +58,17 @@ export function ReportScreen({
   onRegenerate: () => void
   regenerating: boolean
   onAnotherAddress: () => void
-  /** 질문 화면 열기 (미확인 항목 · 매니저 버튼 · 전문가 상담) */
+  /** 매니저 무료 질문 화면 (데이터 부족·오류 때 [매니저에게 무료로 물어보기] 에서만) */
   onAsk: (entry: QuestionEntry) => void
   /** 저장한 방법 표시 (예: "저장됨 · 카카오톡·계정"). 없으면 [결과 저장하기] */
   savedLabel: string | null
   /** [결과 저장하기] → 카카오톡 받기 · 내 계정에 저장 선택 창 */
   onSaveResult: () => void
-  /** [전문가 상담] → 전문가 찾기 (Figma 상담 여정 시작) */
-  onConsult: () => void
+  /** [전문가 상담] · 미확인 항목 → 전문가 찾기 → 예약 (topic 은 예약의 추가 질문에 미리 채움) */
+  onConsult: (topic?: string) => void
+  /** 데이터 부족일 때 보여 줄 다른 매물 3개 */
+  suggestions?: Address[]
+  onOpenListing?: (addressId: string) => void
 }) {
   // [다시 불러오기] 로 성공한 리스크 항목 (data-shortage "일부 자료를 못 불러온 항목")
   const [reloaded, setReloaded] = useState<Record<string, RiskItem>>({})
@@ -188,7 +193,7 @@ export function ReportScreen({
                 >
                   {showTemplate ? '템플릿 닫기' : '기본 템플릿 보기'}
                 </ActionButton>
-                <ActionButton variant="secondary" onClick={() => onAsk({ label: null, type: null })}>
+                <ActionButton variant="secondary" onClick={() => onConsult()}>
                   전문가에게 묻기
                 </ActionButton>
               </div>
@@ -286,6 +291,25 @@ export function ReportScreen({
             </ActionButton>
           </section>
         )}
+        {/* 데이터 부족: 비교할 수 있는 다른 매물 3개 (Figma "이런 매물은 어떠세요?") */}
+        {v.shortage && suggestions.length > 0 && (
+          <section className="report__section" aria-labelledby="suggest-title">
+            <h2 id="suggest-title" className="report__h2">
+              이런 매물은 어떠세요?
+            </h2>
+            <ul className="suggest" aria-label="추천 매물">
+              {suggestions.map((a) => (
+                <li key={a.id}>
+                  <button type="button" onClick={() => onOpenListing(a.id)} aria-label={`${a.road} 매물 상세 보기`}>
+                    <span className="listing__photo" aria-hidden="true" />
+                    <strong>{a.buildingName}</strong>
+                    <span>{a.district}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         {/* 상담에서 확인할 질문 */}
         <section className="card card--group report__section" aria-labelledby="q-title">
@@ -300,7 +324,6 @@ export function ReportScreen({
               onClick={() => void copy(v.questions.map((q, i) => `${i + 1}. ${q}`).join('\n'))}
             >
               <IconCopy />
-              <span aria-hidden="true">복사</span>
             </button>
           </div>
           <ol className="questions">
@@ -324,9 +347,9 @@ export function ReportScreen({
                   <ActionButton
                     variant="secondary"
                     className="btn--compact"
-                    onClick={() => onAsk({ label: u.label, type: u.suggestedType })}
+                    onClick={() => onConsult(u.label)}
                   >
-                    전문가에게 질문
+                    전문가 상담 예약
                   </ActionButton>
                 </li>
               ))}
@@ -345,7 +368,7 @@ export function ReportScreen({
             <ActionButton variant="secondary" onClick={onSaveResult}>
               {savedLabel ?? SAVE_CTA}
             </ActionButton>
-            <ActionButton onClick={onConsult}>전문가 상담</ActionButton>
+            <ActionButton onClick={() => onConsult()}>전문가 상담</ActionButton>
           </div>
           <ActionButton variant="ghost" onClick={onAnotherAddress}>
             다른 건물 진단하기

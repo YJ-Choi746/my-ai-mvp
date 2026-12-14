@@ -24,8 +24,8 @@ async function toPayment(user: ReturnType<typeof setup>) {
   expect(document.body.textContent).toContain('상담에서 다룰 내용')
   await user.click(btn('상담 예약하기'))
   expect(screen.getByRole('heading', { name: '상담 예약' })).toBeTruthy()
-  await user.click(btn('15:00'))
-  expect(btn('15:00').getAttribute('aria-pressed')).toBe('true')
+  await user.click(btn('15:00 - 16:00'))
+  expect(btn('15:00 - 16:00').getAttribute('aria-pressed')).toBe('true')
   await user.click(btn('상담 예약하기'))
   expect(screen.getByRole('heading', { name: '결제 확인' })).toBeTruthy()
 }
@@ -45,12 +45,12 @@ describe('전문가 상담 여정', () => {
     await act(() => vi.advanceTimersByTimeAsync(1000))
     expect(screen.getByRole('heading', { name: '상담 확정' })).toBeTruthy()
     expect(document.body.textContent).toContain('상담 예약이 확정되었어요')
-    expect(document.body.textContent).toContain('15:00')
+    expect(document.body.textContent).toContain('15:00 - 16:00')
     // 카드 번호 입력칸은 없다
     expect(document.querySelectorAll('input[autocomplete^="cc-"]')).toHaveLength(0)
     await user.click(btn('예약 내역 보기'))
     expect(screen.getByRole('heading', { level: 1, name: '설정' })).toBeTruthy()
-    expect(within(screen.getByRole('list', { name: '상담 예약 내역' })).getByText(/15:00 · 김민수 전문가 · 결제 완료/)).toBeTruthy()
+    expect(within(screen.getByRole('list', { name: '상담 예약 내역' })).getByText(/15:00 - 16:00 · 김민수 전문가 · 결제 완료/)).toBeTruthy()
   })
 
   it('[오류 체험] 이 켜져 있으면 결제 실패 문구, 화면은 결제 확인 그대로', async () => {
@@ -66,5 +66,20 @@ describe('전문가 상담 여정', () => {
     await act(() => vi.advanceTimersByTimeAsync(1000))
     expect(screen.getByRole('alert').textContent).toContain(PAY_FAIL)
     expect(screen.getByRole('heading', { name: '결제 확인' })).toBeTruthy()
+  })
+
+  it('상세에 상담 금액 2종, 예약에서 간단 질문(5,000원)을 고르면 결제 금액도 5,000원', async () => {
+    const user = setup()
+    fireEvent.click(within(demo()).getByRole('button', { name: '예시 데이터 채우기' }))
+    await user.click(within(screen.getByRole('navigation', { name: '주요 메뉴' })).getByRole('button', { name: '전문가 찾기' }))
+    expect(document.body.textContent).toContain('상담 5,000원부터')
+    await user.click(screen.getAllByRole('button', { name: '프로필 및 예약 가능 시간 보기' })[0])
+    const prices = screen.getByRole('heading', { name: '상담 금액' }).parentElement!.textContent!
+    expect(prices).toContain('간단 질문 1개5,000원')
+    expect(prices).toContain('300,000원')
+    await user.click(btn('상담 예약하기'))
+    await user.click(screen.getByRole('radio', { name: /간단 질문 1개/ }))
+    await user.click(btn('상담 예약하기'))
+    expect(btn('5,000원 결제하기')).toBeTruthy()
   })
 })

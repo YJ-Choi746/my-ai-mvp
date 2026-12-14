@@ -4,7 +4,7 @@ import type { DiagnoseOptions, DiagnosisResult } from './types'
 
 export class DiagnoseError extends Error {
   constructor(
-    public code: 'NOT_FOUND' | 'OUT_OF_BETA' | 'NETWORK' | 'TIMEOUT',
+    public code: 'NOT_FOUND' | 'OUT_OF_BETA' | 'NETWORK' | 'TIMEOUT' | 'AI' | 'FORBIDDEN',
     message: string,
   ) {
     super(message)
