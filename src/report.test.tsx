@@ -39,12 +39,10 @@ async function openReport(user: ReturnType<typeof setup>, search?: string) {
   expect(screen.getByRole('heading', { name: '진단 리포트' })).toBeTruthy()
 }
 
-/** 진단 3초 → [리포트 보기] 클릭 (자동으로 넘어가지 않음) */
+/** 진단 3초 → 리포트가 바로 열린다 */
 async function finish() {
   await advance(3100)
-  await act(async () => {
-    screen.getByRole('button', { name: '리포트 보기' }).click()
-  })
+  await act(async () => {})
 }
 
 describe('진단 로딩 (tasks 1.1)', () => {
@@ -55,38 +53,19 @@ describe('진단 로딩 (tasks 1.1)', () => {
     vi.restoreAllMocks()
   })
 
-  it('단계가 차례로 ✓ 되고, 완료 전 [리포트 보기] 는 비활성이며, 끝나도 자동으로 넘어가지 않고 [리포트 보기] 를 눌러야 열린다', async () => {
+  it('단계가 차례로 ✓ 되고, [리포트 보기] 없이 끝나면 바로 리포트가 열린다', async () => {
     const user = setup()
     await startWith(user)
     const steps = () => screen.getByRole('status', { name: '진단 단계' })
-    const report = () => screen.getByRole('button', { name: '리포트 보기' })
-
     expect(steps().textContent).toContain('입력 확인 중 진행')
-    expect(report()).toHaveProperty('disabled', true)
+    expect(screen.queryByRole('button', { name: '리포트 보기' })).toBeNull()
 
     await advance(1000)
     expect(steps().textContent).toContain('입력 확인 중 완료')
     expect(steps().textContent).toContain('AI 분석 중 진행')
-    expect(report()).toHaveProperty('disabled', true)
-    await user.click(report()) // 눌러도 반응 없음
     expect(screen.queryByRole('heading', { name: '진단 리포트' })).toBeNull()
 
     await advance(2050)
-    expect(steps().textContent).toContain('결과 정리 중 완료')
-    expect(report()).toHaveProperty('disabled', false)
-
-    // 자동으로 넘어가지 않는다
-    await advance(2000)
-    expect(screen.queryByRole('heading', { name: '진단 리포트' })).toBeNull()
-    await user.click(report())
-    expect(screen.getByRole('heading', { name: '진단 리포트' })).toBeTruthy()
-  })
-
-  it('끝난 뒤 [리포트 보기] 를 누르면 바로 열린다', async () => {
-    const user = setup()
-    await startWith(user)
-    await advance(3050)
-    await user.click(screen.getByRole('button', { name: '리포트 보기' }))
     expect(screen.getByRole('heading', { name: '진단 리포트' })).toBeTruthy()
   })
 })

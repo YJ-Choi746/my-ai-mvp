@@ -42,9 +42,7 @@ async function openReport(user: User, search?: string) {
   }
   await user.click(screen.getByRole('button', { name: '무료 진단 받기' }))
   await advance(3100)
-  await act(async () => {
-    screen.getByRole('button', { name: '리포트 보기' }).click()
-  })
+  await act(async () => {})
   expect(screen.getByRole('heading', { name: '진단 리포트' })).toBeTruthy()
 }
 

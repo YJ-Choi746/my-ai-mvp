@@ -88,9 +88,7 @@ async function openReportFor(user: ReturnType<typeof setup>, search: string) {
   await user.click(within(screen.getByRole('list', { name: '주소 검색 결과' })).getAllByRole('button')[0])
   await user.click(screen.getByRole('button', { name: '무료 진단 받기' }))
   await advance(3100)
-  await act(async () => {
-    screen.getByRole('button', { name: '리포트 보기' }).click()
-  })
+  await act(async () => {})
   expect(screen.getByRole('heading', { name: '진단 리포트' })).toBeTruthy()
 }
 

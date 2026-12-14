@@ -35,9 +35,7 @@ async function startWith(user: ReturnType<typeof setup>, search?: string) {
 async function openReport(user: ReturnType<typeof setup>, search?: string) {
   await startWith(user, search)
   await advance(3100)
-  await act(async () => {
-    screen.getByRole('button', { name: '리포트 보기' }).click()
-  })
+  await act(async () => {})
   expect(screen.getByRole('heading', { name: '진단 리포트' })).toBeTruthy()
 }
 
@@ -70,15 +68,15 @@ describe('장면 ① AI 대기', () => {
     expect(Number(bar.getAttribute('aria-valuenow'))).toBeGreaterThan(30)
 
     await advance(1800)
-    expect(document.body.textContent).toContain('분석 완료')
-    expect(bar.getAttribute('aria-valuenow')).toBe('100')
+    // 끝나면 리포트로 바로 넘어간다
+    expect(screen.getByRole('heading', { name: '진단 리포트' })).toBeTruthy()
   })
 
-  it('분석 중 [리포트 보기] 비활성 + [취소] 를 누르면 입력값 그대로 주소 화면으로, 바로 다시 시작할 수 있다', async () => {
+  it('분석 중 [취소] 를 누르면 입력값 그대로 주소 화면으로, 바로 다시 시작할 수 있다', async () => {
     const spy = vi.spyOn(diagnoseModule, 'diagnose')
     const user = setup()
     await startWith(user)
-    expect(screen.getByRole('button', { name: '리포트 보기' })).toHaveProperty('disabled', true)
+    expect(screen.queryByRole('button', { name: '리포트 보기' })).toBeNull()
 
     await advance(500)
     await user.click(screen.getByRole('button', { name: '취소' }))
@@ -92,9 +90,7 @@ describe('장면 ① AI 대기', () => {
     await user.click(start)
     expect(spy).toHaveBeenCalledTimes(2)
     await advance(3100)
-    await act(async () => {
-      screen.getByRole('button', { name: '리포트 보기' }).click()
-    })
+    await act(async () => {})
     expect(screen.getByRole('heading', { name: '진단 리포트' })).toBeTruthy()
   })
 })

@@ -2126,8 +2126,9 @@ select {
 .slot { min-height: 40px; border: 1px solid var(--line); border-radius: 10px; background: #fff; font: inherit; font-size: 14px; color: var(--text-primary); cursor: pointer; }
 .slot[aria-pressed='true'] { border-color: var(--text-primary); background: var(--brand-yellow); font-weight: 700; }
 .consult-questions { margin: 0; padding-left: 1.3em; font-size: 14px; line-height: 1.6; }
-.consult-extra { width: 100%; }
-.consult-note { margin: 0 0 var(--space-2); font-size: 12px; color: var(--text-secondary); line-height: 1.5; }
+.consult-extra { width: 100%; font-family: var(--font-body); font-size: var(--fs-body); font-weight: 400; line-height: var(--line-height); color: var(--text-secondary); border-color: #4a4a4a; }
+.consult-extra::placeholder { color: var(--text-secondary); opacity: 0.8; }
+.consult-note { margin: 0 0 var(--space-2); font-size: 12px; color: var(--text-secondary); line-height: 1.5; text-align: center; }
 .pay-method { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-3); border-radius: var(--radius-card); background: var(--bg-group); border: 2px solid transparent; cursor: pointer; margin-bottom: var(--space-2); }
 .pay-method.is-on { border-color: var(--text-primary); }
 .pay-method input { accent-color: var(--text-primary); }
@@ -2141,11 +2142,15 @@ select {
 .settings__bookings { margin: var(--space-2) 0 0; padding: var(--space-3) var(--space-4); list-style: none; border-radius: var(--radius-card); background: var(--brand-yellow-pale); font-size: 13px; }
 .confetti { position: absolute; top: 0; left: 0; right: 0; height: 100dvh; pointer-events: none; overflow: hidden; z-index: 30; }
 @media (min-width: 500px) and (min-height: 600px) { .confetti { height: min(var(--app-height), calc(100dvh - 48px)); } }
-.confetti__bit { position: absolute; top: -16px; width: 10px; height: 14px; border-radius: 2px; animation: confetti-fall linear forwards; }
+.confetti__bit { position: absolute; top: -16px; left: calc(50% - 5px); width: 10px; height: 14px; border-radius: 2px; animation: confetti-fall ease-in forwards; }
 .confetti__bit--0 { background: var(--brand-yellow); }
 .confetti__bit--1 { background: var(--brand-yellow-deep); }
 .confetti__bit--2 { background: #2f6fd6; }
-@keyframes confetti-fall { to { transform: translateY(900px) rotate(540deg); opacity: 0.2; } }
+@keyframes confetti-fall {
+  0% { transform: translate(0, 0) rotate(var(--r)); }
+  25% { transform: translate(calc(var(--dx) * 0.6), 120px) rotate(calc(var(--r) + 160deg)); }
+  100% { transform: translate(var(--dx), 900px) rotate(calc(var(--r) + 540deg)); opacity: 0.2; }
+}
 @media (prefers-reduced-motion: reduce) { .confetti { display: none; } }
 
 .consult-quote { margin: 0; font-size: 17px; font-weight: 700; line-height: 1.4; }

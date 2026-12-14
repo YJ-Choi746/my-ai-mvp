@@ -191,7 +191,8 @@ function Flow({ screen, setScreen }: { screen: Screen; setScreen: (s: Screen) =>
         ),
         cancelled,
       ])
-      if (id === runId.current) setPhase({ kind: 'done', result, opened: false })
+      // 성공하면 [리포트 보기] 없이 바로 리포트로 (실패만 실패 화면에서 멈춤)
+      if (id === runId.current) setPhase({ kind: 'done', result, opened: true })
     } catch (e) {
       if (id === runId.current) {
         const message = errorMessage(e)
@@ -206,7 +207,6 @@ function Flow({ screen, setScreen }: { screen: Screen; setScreen: (s: Screen) =>
 
   const [run, pending] = useSingleFlight(startDiagnosis)
 
-  const openReport = useCallback(() => setPhase((p) => (p.kind === 'done' ? { ...p, opened: true } : p)), [])
 
   // 진단이 끝나도 자동으로 넘기지 않는다 — 사용자가 [리포트 보기] 를 눌러야 열림
 
@@ -549,7 +549,6 @@ function Flow({ screen, setScreen }: { screen: Screen; setScreen: (s: Screen) =>
           <LoadingScreen
             current={phase.kind === 'loading' ? phase.step : 0}
             done={phase.kind === 'done'}
-            onOpenReport={openReport}
             onCancel={cancelDiagnosis}
           />
         )

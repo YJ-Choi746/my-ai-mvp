@@ -104,9 +104,7 @@ async function openReport(user: User, search: string | undefined = '성수이로
   }
   await user.click(screen.getByRole('button', { name: '무료 진단 받기' }))
   await advance(3100)
-  await act(async () => {
-    screen.getByRole('button', { name: '리포트 보기' }).click()
-  })
+  await act(async () => {})
   expect(screen.getByRole('heading', { name: '진단 리포트' })).toBeTruthy()
 }
 
@@ -170,9 +168,7 @@ describe('질문 흐름 (화면)', () => {
     await user.click(within(demo()).getByRole('button', { name: '예시 데이터 채우기' }))
     await user.click(screen.getByRole('button', { name: '무료 진단 받기' }))
     await advance(3100)
-    await act(async () => {
-      screen.getByRole('button', { name: '리포트 보기' }).click()
-    })
+    await act(async () => {})
     expect(screen.queryByRole('button', { name: '매니저에게 무료로 물어보기' })).toBeNull()
     expect(unknownItem('주변 개발 계획')).toBeTruthy()
     await user.click(screen.getByRole('button', { name: '전문가 상담 예약' }))

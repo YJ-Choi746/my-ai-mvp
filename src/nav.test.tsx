@@ -33,9 +33,7 @@ describe('하단 메뉴바', () => {
     await user.click(screen.getByRole('button', { name: '무료 진단 받기' }))
     expect(screen.queryByRole('navigation', { name: '주요 메뉴' })).toBeNull()
     await advance(3100)
-    await act(async () => {
-      screen.getByRole('button', { name: '리포트 보기' }).click()
-    })
+    await act(async () => {})
     expect(navBtn('내 매물').getAttribute('aria-current')).toBe('page')
     // 미확인 항목의 [전문가 상담 예약] → 전문가 찾기 탭
     await user.click(screen.getByRole('button', { name: '전문가 상담 예약' }))

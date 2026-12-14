@@ -29,9 +29,7 @@ async function openReport(user: User) {
   await user.click(within(demo()).getByRole('button', { name: '예시 데이터 채우기' }))
   await user.click(screen.getByRole('button', { name: '무료 진단 받기' }))
   await advance(3100)
-  await act(async () => {
-    screen.getByRole('button', { name: '리포트 보기' }).click()
-  })
+  await act(async () => {})
 }
 
 beforeEach(() => vi.useFakeTimers({ shouldAdvanceTime: true }))

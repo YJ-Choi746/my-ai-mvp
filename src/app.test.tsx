@@ -10,10 +10,7 @@ async function finishDiagnosis() {
   await act(async () => {
     await vi.advanceTimersByTimeAsync(3100) // 진단 3초
   })
-  // 자동으로 넘어가지 않으므로 [리포트 보기] 를 직접 누른다
-  await act(async () => {
-    screen.getByRole('button', { name: '리포트 보기' }).click()
-  })
+  await act(async () => {})
 }
 
 function setup() {

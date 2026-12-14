@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { SheetScreen } from '../components/Layout'
 import { ActionButton } from '../components/States'
@@ -374,7 +374,8 @@ export function PaymentScreen({
 
 /* ── D1-3-5 상담 확정 (+ 축하 효과 자동 재생) ── */
 const CONFETTI = Array.from({ length: 22 }, (_, i) => ({
-  left: (i * 37) % 100,
+  // 위쪽 가운데에서 출발해 좌우로 퍼지며 떨어진다
+  dx: ((i * 61) % 340) - 170,
   delay: (i % 7) * 0.08,
   dur: 1.1 + ((i * 13) % 6) / 10,
   rot: (i * 47) % 360,
@@ -390,7 +391,14 @@ function Confetti() {
         <span
           key={i}
           className={`confetti__bit confetti__bit--${c.tone}`}
-          style={{ left: `${c.left}%`, animationDelay: `${c.delay}s`, animationDuration: `${c.dur}s`, rotate: `${c.rot}deg` }}
+          style={
+            {
+              '--dx': `${c.dx}px`,
+              animationDelay: `${c.delay}s`,
+              animationDuration: `${c.dur}s`,
+              '--r': `${c.rot}deg`,
+            } as CSSProperties
+          }
         />
       ))}
     </div>
@@ -436,7 +444,7 @@ export function ConfirmedScreen({
         <InfoRow icon={CALENDAR} title={`${booking.dateLong} ${booking.time}`} sub={`${expert.name} · 예시 일정`} />
         <InfoRow icon={BUILDING} title={propertyLabel} sub="진단 리포트와 질문지를 전달했어요." />
         <div className="consult-total">
-          <span>결제 완료 · {getPlan(booking.plan).label}</span>
+          <span>결제 완료 · {getPlan(booking.plan).label.split(' (')[0]}</span>
           <strong>{formatWon(getPlan(booking.plan).price)}</strong>
         </div>
       </section>
