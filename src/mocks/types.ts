@@ -97,10 +97,13 @@ export interface DiagnosisResult {
 export interface DiagnoseOptions {
   /** [오류 Fallback 체험] 토글 — AI 설명 실패로 처리 */
   forceAiFailure?: boolean
-  /** 단계가 바뀔 때마다 호출 (0: 주소 확인, 1: 분석 중, 2: 리포트) */
+  /** 단계가 바뀔 때마다 호출 (0: 입력 확인, 1: AI 분석, 2: 결과 정리) */
   onStep?: (step: number) => void
   /** 단계당 지연(ms). 기본 1000 (합계 약 3초). 테스트에서는 0 */
   stepMs?: number
 }
 
-export const DIAGNOSIS_STEPS = ['주소 확인', '분석 중', '리포트'] as const
+/** AI 대기 3단계 문구 (AI 3장면 기준: 입력 확인 중 → AI 분석 중 → 결과 정리 중) */
+export const DIAGNOSIS_STEPS = ['입력 확인 중', 'AI 분석 중', '결과 정리 중'] as const
+/** 화면에 보여 줄 예상 소요 시간 (단계당 1초 × 3) */
+export const DIAGNOSIS_ESTIMATE_MS = 3000

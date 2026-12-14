@@ -13,7 +13,7 @@ body {
 }
 
 body {
-  /* 440px 바깥 영역 배경 */
+  /* 아이폰 14 틀 바깥 영역 배경 */
   background: var(--bg-group);
   color: var(--text-primary);
   font-family: var(--font-body);
@@ -22,6 +22,10 @@ body {
   letter-spacing: 0;
   overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
+  /* 한글은 단어(어절) 단위로만 줄바꿈, 칸을 넘는 아주 긴 영문·숫자만 강제 줄바꿈 */
+  word-break: keep-all;
+  overflow-wrap: break-word;
+  text-wrap: pretty;
 }
 
 button,
@@ -32,7 +36,7 @@ select {
   color: inherit;
 }
 
-/* ── 앱 틀: 최대 440px 가운데 카드 ── */
+/* ── 앱 틀: 아이폰 14 화면 (390×844) ── */
 .app {
   position: relative;
   width: 100%;
@@ -42,11 +46,44 @@ select {
   background: var(--brand-yellow);
   display: flex;
   flex-direction: column;
-  overflow-x: hidden;
+  /* hidden 은 .app 을 스크롤 상자로 만들어 하단 고정(sticky)이 풀리므로 clip */
+  overflow-x: clip;
+}
+
+/* 넓은 화면(PC 발표)에서는 아이폰 14 크기 틀 안에서 스크롤 */
+@media (min-width: 500px) and (min-height: 600px) {
+  body {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100dvh;
+    padding: var(--space-6) 0;
+  }
+
+  .app {
+    width: var(--app-max-width);
+    height: min(var(--app-height), calc(100dvh - 48px));
+    min-height: 0;
+    margin: 0;
+    border-radius: var(--radius-device);
+    box-shadow: 0 0 0 10px var(--bg-inverse), 0 24px 60px rgba(11, 11, 11, 0.25);
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+
+  .app::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* 둥근 화면 모서리에 글자가 잘리지 않게 (실제 기기의 홈 표시줄 자리) */
+  .app .demo {
+    padding-bottom: var(--space-5);
+  }
 }
 
 .app__top {
-  padding: var(--space-6) var(--space-5) var(--space-5);
+  /* 실제 아이폰에서는 상태 표시줄(노치) 아래부터 */
+  padding: calc(var(--space-6) + env(safe-area-inset-top, 0px)) var(--space-5) var(--space-5);
   color: var(--text-primary);
 }
 
@@ -114,7 +151,7 @@ select {
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
-  min-height: 52px;
+  min-height: 44px;
   width: 100%;
   padding: 0 var(--space-4);
   border: 0;
@@ -137,7 +174,7 @@ select {
 .btn--ghost {
   background: transparent;
   color: var(--text-primary);
-  min-height: 44px;
+  min-height: 36px;
   width: auto;
   text-decoration: underline;
 }
@@ -233,9 +270,61 @@ select {
 .demo {
   position: sticky;
   bottom: 0;
+  z-index: 1;
   background: var(--bg-surface);
   border-top: 1px solid var(--line);
-  padding: var(--space-3) var(--space-5);
+  padding: var(--space-2) var(--space-5) calc(var(--space-2) + env(safe-area-inset-bottom, 0px));
+  font-size: 14px;
+}
+
+.demo__tabs {
+  display: flex;
+  gap: var(--space-1);
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--bg-group);
+}
+
+.demo__tab {
+  min-height: 30px;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.demo__tab[aria-selected='true'] {
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  box-shadow: 0 1px 3px rgba(11, 11, 11, 0.12);
+}
+
+.demo__tab--error.is-on {
+  color: var(--signal-danger);
+}
+
+.demo__tab:focus-visible {
+  outline: 2px solid var(--text-primary);
+  outline-offset: 1px;
+}
+
+.demo__close {
+  min-height: 30px;
+  padding: 0 var(--space-1);
+  font-size: 13px;
+}
+
+.demo__row {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.demo__row .btn {
+  min-height: 38px;
   font-size: 14px;
 }
 
@@ -260,7 +349,7 @@ select {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  margin-top: var(--space-3);
+  margin-top: var(--space-2);
 }
 
 .demo__toggle {
@@ -268,7 +357,7 @@ select {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  min-height: 44px;
+  min-height: 36px;
 }
 
 .demo__toggle input {
@@ -353,7 +442,7 @@ select {
 }
 
 .chip {
-  min-height: 44px;
+  min-height: 36px;
   border: 1.5px solid transparent;
   border-radius: var(--radius-button);
   background: var(--bg-group);
@@ -428,7 +517,7 @@ select {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  min-height: 52px;
+  min-height: 44px;
   padding: 0 var(--space-4);
   border-radius: var(--radius-button);
   background: var(--bg-group);
@@ -465,8 +554,8 @@ select {
   align-items: flex-start;
   gap: 2px;
   width: 100%;
-  min-height: 56px;
-  padding: var(--space-3) var(--space-4);
+  min-height: 48px;
+  padding: var(--space-2) var(--space-4);
   border: 0;
   background: var(--bg-surface);
   text-align: left;
@@ -564,7 +653,7 @@ select {
 
 .picked .btn--ghost {
   flex-shrink: 0;
-  min-height: 44px;
+  min-height: 36px;
   padding: 0 var(--space-1);
   font-size: 14px;
   font-weight: 500;
@@ -701,10 +790,14 @@ select {
   gap: var(--space-3);
 }
 
+.risk-list {
+  gap: var(--space-2);
+}
+
 .risk {
-  padding: var(--space-4);
-  border-radius: var(--radius-card);
-  background: var(--bg-group);
+  padding: var(--space-3);
+  border-radius: var(--radius-button);
+  background: var(--bg-surface);
 }
 
 .risk__head {
@@ -719,7 +812,8 @@ select {
 }
 
 .link-btn {
-  min-height: 36px;
+  min-height: 28px;
+  margin-top: 2px;
   padding: 0;
   border: 0;
   background: transparent;
@@ -734,7 +828,7 @@ select {
   padding: var(--space-2) var(--space-3);
   list-style: none;
   border-radius: var(--radius-button);
-  background: var(--bg-surface);
+  background: var(--bg-group);
   font-size: 14px;
 }
 
@@ -791,9 +885,45 @@ select {
 }
 
 .report__actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+  display: flex;
   gap: var(--space-2);
+}
+
+.report__actions > * {
+  flex: 1;
+}
+
+/* ── AI 대기: 2~3초 타이머 ── */
+.timer {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.timer__bar {
+  flex: 1;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.timer__bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--text-primary);
+  transition: width 0.25s linear;
+}
+
+.timer__text {
+  flex: none;
+  min-width: 92px;
+  text-align: right;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-secondary);
 }
 
 /* ── data-shortage ── */
@@ -830,7 +960,18 @@ select {
 .unknown {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--space-1);
+}
+
+.unknown .risk__summary {
+  margin: 0;
+  font-size: 14px;
+}
+
+.btn--compact {
+  min-height: 34px;
+  margin-top: var(--space-1);
+  font-size: 14px;
 }
 
 .q-step {
@@ -858,8 +999,8 @@ select {
   flex-direction: column;
   align-items: flex-start;
   gap: 2px;
-  min-height: 44px;
-  padding: var(--space-3) var(--space-4);
+  min-height: 40px;
+  padding: var(--space-2) var(--space-4);
   border: 1px solid var(--line);
   border-radius: var(--radius-card);
   background: var(--bg-surface);
@@ -877,8 +1018,8 @@ select {
 .textarea,
 .input {
   width: 100%;
-  min-height: 48px;
-  padding: var(--space-3);
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
   /* 입력란 테두리는 바탕과 3:1 이상 (WCAG 1.4.11) */
   border: 1px solid var(--text-secondary);
   border-radius: var(--radius-button);
@@ -918,7 +1059,7 @@ select {
   display: flex;
   align-items: flex-start;
   gap: var(--space-2);
-  min-height: 44px;
+  min-height: 36px;
   cursor: pointer;
 }
 
@@ -984,4 +1125,142 @@ select {
 .reactions .chip[aria-pressed='true'] {
   background: var(--bg-inverse);
   border-color: var(--bg-inverse);
+}
+
+/* ── AI 3장면 ② 결과: 신뢰도 배지 · 핵심 3줄 요약 ── */
+.sum-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.confidence {
+  flex: none;
+  padding: 2px var(--space-2);
+  border-radius: 999px;
+  border: 1px solid currentColor;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.confidence--high { color: var(--signal-safe); background: var(--signal-safe-bg); }
+.confidence--mid { color: var(--signal-caution); background: var(--signal-caution-bg); }
+.confidence--low { color: var(--signal-hold); background: var(--bg-surface); }
+
+.key-points {
+  margin: 0;
+  padding: var(--space-3) var(--space-3) var(--space-3) 2em;
+  border-radius: var(--radius-button);
+  background: var(--bg-surface);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: 14px;
+}
+
+.ai-note {
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+
+.ai-note__label {
+  display: inline-block;
+  margin-right: var(--space-2);
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--brand-yellow-pale);
+  color: var(--text-primary);
+  font-size: var(--fs-caption);
+  font-weight: 700;
+}
+
+.template {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* ── 질문 한꺼번에 복사: 상자 오른쪽 위 ── */
+.section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.copy-btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  padding: 0 var(--space-3) 0 var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.copy-btn svg {
+  width: 16px;
+  height: 16px;
+}
+
+.copy-btn:active {
+  background: var(--brand-yellow-pale);
+}
+
+.copy-btn:focus-visible {
+  outline: 2px solid var(--text-primary);
+  outline-offset: 1px;
+}
+
+/* ── 하단 고정 고지 + 토스트 (시연 영역 바로 위) ── */
+.report__dock {
+  position: sticky;
+  bottom: var(--demo-h, 0px);
+  z-index: 1;
+  margin: 0 calc(-1 * var(--space-5)) calc(-1 * var(--space-5));
+  padding: var(--space-2) var(--space-5);
+  background: var(--bg-surface);
+  border-top: 1px solid var(--line);
+}
+
+.report__dock .disclaimer {
+  padding: 0;
+  background: transparent;
+  font-size: var(--fs-caption);
+}
+
+.toast {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + var(--space-3));
+  transform: translateX(-50%);
+  margin: 0;
+  padding: var(--space-2) var(--space-4);
+  border-radius: 999px;
+  background: var(--bg-inverse);
+  color: var(--text-inverse);
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: var(--shadow-card);
+  animation: toast-in 0.18s ease-out;
+}
+
+@keyframes toast-in {
+  from { opacity: 0; transform: translate(-50%, 6px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast { animation: none; }
+  .timer__bar span { transition: none; }
 }

@@ -24,6 +24,20 @@ export const COMPS_SHOWN = 3
 
 export const DISCLAIMER = '이 리포트는 감정평가가 아닌 참고 정보예요. 가격은 공개된 거래를 바탕으로 한 범위예요.'
 export const AI_FAIL_TEXT = '쉬운 설명을 만들지 못했어요. 원문 자료를 함께 보여 드려요.'
+/** AI 3장면 ③: 친절한 원인 안내 */
+export const AI_FAIL_CAUSE = 'AI 설명을 만드는 곳이 잠시 응답하지 않았어요. 신호등·리스크·시세는 공개 자료로 계산해 그대로 보여 드려요.'
+export const TEMPLATE_NOTE = 'AI 없이 규칙으로 만든 기본 템플릿 요약이에요.'
+export const COPY_DONE = '질문을 모두 복사했어요'
+export const COPY_FAIL = '복사하지 못했어요. 질문을 길게 눌러 복사해 주세요.'
+/** 토스트가 보이는 시간 */
+export const TOAST_MS = 2000
+
+export type Confidence = 'high' | 'mid' | 'low'
+export const CONFIDENCE_TEXT: Record<Confidence, string> = {
+  high: '신뢰도 높음',
+  mid: '신뢰도 보통',
+  low: '신뢰도 낮음',
+}
 export const RANGE_NOTE = '실거래와 건물 조건에 따라 차이가 있어요.'
 
 /* data-shortage 문구 (Day 08 UT 개선 #2) */
@@ -55,6 +69,11 @@ export interface ReportView {
   sourcesUsed: Source[]
   /** "2026년 11월" — 쓰인 출처 중 가장 최근 기준일 */
   asOfLabel: string
+  /** 확신도 배지 + 그 이유 */
+  confidence: Confidence
+  confidenceReason: string
+  /** 핵심 3줄 요약 (규칙으로 만듦 — AI 실패 때 기본 템플릿으로도 씀) */
+  keyPoints: string[]
 }
 
 function resolve(ids: string[], byId: Map<string, Source>): Source[] | null {
@@ -128,10 +147,40 @@ export function buildReportView(r: DiagnosisResult): ReportView {
 
   const sourcesUsed = [...used.values()]
   const latest = sourcesUsed.map((s) => s.asOf).sort().at(-1)
+  const signal: Signal = shortage ? 'hold' : r.signal
+
+  // 확신도: 비교 거래 부족 → 낮음, AI 설명 실패·못 불러온 자료 → 보통, 그 외 → 높음
+  const failedCount = risks.filter((x) => x.loadFailed).length
+  let confidence: Confidence = 'high'
+  let confidenceReason = `출처 ${sourcesUsed.length}건 · 비교 거래 ${comps.length}건 기준`
+  if (shortage) {
+    confidence = 'low'
+    confidenceReason = `비교 거래가 ${validComps.length}건뿐이라 가격 판단을 보류했어요`
+  } else if (failedCount > 0) {
+    confidence = 'mid'
+    confidenceReason = `자료 ${failedCount}건을 불러오지 못했어요`
+  } else if (!r.aiSummary) {
+    confidence = 'mid'
+    confidenceReason = 'AI 설명 없이 규칙 결과만 보여 드려요'
+  }
+
+  // 핵심 3줄 요약: ① 종합 ② 먼저 볼 리스크 ③ 시세
+  const shown = risks.filter((x) => !x.loadFailed)
+  const warn = shown.filter((x) => x.signal === 'caution' || x.signal === 'danger')
+  const top = shown.find((x) => x.signal === 'danger') ?? warn[0]
+  const keyPoints = [
+    shortage
+      ? '종합: 비교 거래가 부족해 판단을 보류했어요.'
+      : `종합: ${SIGNAL_TEXT[signal].slice(2)} — 리스크 ${shown.length}개 중 주의·위험 ${warn.length}개예요.`,
+    top ? `먼저 볼 항목: ${top.label} — ${top.summary}` : '먼저 볼 항목: 주의가 필요한 리스크는 없어요.',
+    priceRange
+      ? `참고 시세: ${formatEok(priceRange.min).replace(' 원', '')} ~ ${formatEok(priceRange.max)} (비교 거래 ${comps.length}건)`
+      : `참고 시세: 가격 범위 대신 비슷한 건물 ${similar.length}곳의 거래를 보여 드려요.`,
+  ]
 
   return {
     shortage,
-    signal: shortage ? 'hold' : r.signal,
+    signal,
     summary: r.aiSummary,
     ruleSummary: r.ruleSummary,
     risks,
@@ -142,5 +191,8 @@ export function buildReportView(r: DiagnosisResult): ReportView {
     questions: r.questions.slice(0, 3),
     sourcesUsed,
     asOfLabel: latest ? formatAsOf(latest) : '',
+    confidence,
+    confidenceReason,
+    keyPoints,
   }
 }

@@ -1,11 +1,18 @@
-import { useCallback, useId, useMemo, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useState } from 'react'
+import { IconCopy } from '../components/Icons'
 import { ActionButton } from '../components/States'
 import { reloadRiskItem } from '../mocks/diagnose'
 import type { Address, BuildingType, Comp, DiagnosisResult, RiskItem, Source } from '../mocks/types'
 import type { QuestionEntry } from './QuestionScreen'
 import {
+  AI_FAIL_CAUSE,
   AI_FAIL_TEXT,
+  CONFIDENCE_TEXT,
+  COPY_DONE,
+  COPY_FAIL,
   DISCLAIMER,
+  TEMPLATE_NOTE,
+  TOAST_MS,
   LOAD_FAILED_TEXT,
   MANAGER_GUIDE,
   RANGE_NOTE,
@@ -24,7 +31,9 @@ import {
  * 진단 리포트 (diagnosis-report 요구사항: 완료 라벨 · 종합 신호등 · 리스크 항목과 출처 ·
  * 참고 시세는 범위와 비교 거래 3건으로만 · 질문 3가지 · 참고 정보 고지 · 다음 행동 · AI 설명 실패 Fallback)
  * Figma Hi-fi D0-3 249:1187 구성. Figma 에 없는 출처 라벨·비교 거래·근거 보기·고지를 추가함.
- * 제외: 매물 저장(Change 7), 이 진단이 모르는 것(Change 5), 공유(Change 6)
+ * AI 3장면 ② 결과: 신뢰도 배지 + 핵심 3줄 요약 · 질문 복사 + 2초 토스트 · 하단 고지 고정
+ * AI 3장면 ③ 오류: 원인 안내 + [다시 시도] + 기본 템플릿 보기 / 전문가에게 묻기
+ * 제외: 매물 저장(Change 7), 공유(Change 6)
  */
 export function ReportScreen({
   result,
@@ -54,6 +63,19 @@ export function ReportScreen({
     [result, reloaded],
   )
   const v = useMemo(() => buildReportView(merged), [merged])
+  // AI 실패 때 대체 수단: 기본 템플릿(규칙 요약) 펼치기
+  const [showTemplate, setShowTemplate] = useState(false)
+  // 질문 복사 완료 토스트 (2초)
+  const [toast, setToast] = useState<{ text: string; key: number } | null>(null)
+  useEffect(() => {
+    if (!toast) return
+    const t = setTimeout(() => setToast(null), TOAST_MS)
+    return () => clearTimeout(t)
+  }, [toast])
+  const copy = async (text: string) => {
+    const ok = await copyText(text)
+    setToast({ text: ok ? COPY_DONE : COPY_FAIL, key: Date.now() })
+  }
 
   const reload = useCallback(
     async (itemId: string) => {
@@ -91,9 +113,15 @@ export function ReportScreen({
       <main className="app__sheet report">
         {/* 종합 신호등 + 요약 */}
         <section className="card card--group report__section" aria-labelledby="sum-title">
-          <h2 id="sum-title" className="report__h2">
-            종합 판단 <span className={`signal signal--${v.signal}`}>{SIGNAL_TEXT[v.signal]}</span>
-          </h2>
+          <div className="sum-head">
+            <h2 id="sum-title" className="report__h2">
+              종합 판단 <span className={`signal signal--${v.signal}`}>{SIGNAL_TEXT[v.signal]}</span>
+            </h2>
+            <span className={`confidence confidence--${v.confidence}`}>{CONFIDENCE_TEXT[v.confidence]}</span>
+          </div>
+          <p className="caption" style={{ margin: 0 }}>
+            {v.confidenceReason}
+          </p>
           <ul className="signal-row" aria-label="신호등 등급">
             {v.signal === 'hold' && (
               <li className="signal signal--hold" aria-current="true">
@@ -123,23 +151,45 @@ export function ReportScreen({
               </p>
             </div>
           )}
+          {(v.shortage || v.summary) && <KeyPoints points={v.keyPoints} />}
           {v.shortage ? null : v.summary ? (
-            <p className="report__summary">{v.summary}</p>
+            <p className="report__summary ai-note">
+              <span className="ai-note__label">AI 설명</span>
+              {v.summary}
+            </p>
           ) : (
             <div className="fallback" role="alert">
               <p className="error-text">
                 <span aria-hidden="true">⚠</span>
                 <span>{AI_FAIL_TEXT}</span>
               </p>
+              <p className="text-secondary" style={{ margin: 0 }}>
+                {AI_FAIL_CAUSE}
+              </p>
               <p className="report__summary">규칙 결과: {v.ruleSummary}</p>
-              <ActionButton
-                variant="secondary"
-                onClick={onRegenerate}
-                pending={regenerating}
-                pendingLabel="다시 만드는 중"
-              >
-                설명 다시 만들기
+              <ActionButton onClick={onRegenerate} pending={regenerating} pendingLabel="다시 시도하는 중">
+                다시 시도
               </ActionButton>
+              <div className="report__actions">
+                <ActionButton
+                  variant="secondary"
+                  aria-expanded={showTemplate}
+                  onClick={() => setShowTemplate((x) => !x)}
+                >
+                  {showTemplate ? '템플릿 닫기' : '기본 템플릿 보기'}
+                </ActionButton>
+                <ActionButton variant="secondary" onClick={() => onAsk({ label: null, type: null })}>
+                  전문가에게 묻기
+                </ActionButton>
+              </div>
+              {showTemplate && (
+                <div className="template">
+                  <p className="caption" style={{ margin: 0 }}>
+                    {TEMPLATE_NOTE}
+                  </p>
+                  <KeyPoints points={v.keyPoints} />
+                </div>
+              )}
             </div>
           )}
         </section>
@@ -158,8 +208,8 @@ export function ReportScreen({
           </section>
         )}
 
-        {/* 리스크 항목 */}
-        <section className="report__section" aria-labelledby="risk-title">
+        {/* 리스크 항목 — 다른 상자와 같은 회색 카드 + 흰 줄 */}
+        <section className="card card--group report__section" aria-labelledby="risk-title">
           <h2 id="risk-title" className="report__h2">
             리스크 항목
           </h2>
@@ -229,9 +279,20 @@ export function ReportScreen({
 
         {/* 상담에서 확인할 질문 */}
         <section className="card card--group report__section" aria-labelledby="q-title">
-          <h2 id="q-title" className="report__h2">
-            상담에서 확인할 질문 3가지
-          </h2>
+          <div className="section-head">
+            <h2 id="q-title" className="report__h2">
+              상담에서 확인할 질문 {v.questions.length}가지
+            </h2>
+            <button
+              type="button"
+              className="copy-btn"
+              aria-label={`질문 ${v.questions.length}가지 모두 복사`}
+              onClick={() => void copy(v.questions.map((q, i) => `${i + 1}. ${q}`).join('\n'))}
+            >
+              <IconCopy />
+              <span aria-hidden="true">복사</span>
+            </button>
+          </div>
           <ol className="questions">
             {v.questions.map((q) => (
               <li key={q}>{q}</li>
@@ -252,6 +313,7 @@ export function ReportScreen({
                   <p className="risk__summary text-secondary">{u.reason}</p>
                   <ActionButton
                     variant="secondary"
+                    className="btn--compact"
                     onClick={() => onAsk({ label: u.label, type: u.suggestedType })}
                   >
                     전문가에게 질문
@@ -266,7 +328,6 @@ export function ReportScreen({
           <p className="caption" style={{ margin: 0 }}>
             출처: {v.sourcesUsed.map((s) => s.name).join(' · ')}
           </p>
-          <p className="disclaimer">{DISCLAIMER}</p>
         </footer>
 
         <div className="sheet__footer report__actions">
@@ -275,9 +336,56 @@ export function ReportScreen({
           </ActionButton>
           <ActionButton onClick={() => onAsk({ label: null, type: null })}>전문가 상담</ActionButton>
         </div>
+
+        {/* 하단 고정: 참고 정보 고지 + 토스트 */}
+        <div className="report__dock">
+          {toast && (
+            <p key={toast.key} className="toast" role="status" aria-live="polite">
+              {toast.text}
+            </p>
+          )}
+          <p className="disclaimer">{DISCLAIMER}</p>
+        </div>
       </main>
     </>
   )
+}
+
+/** 핵심 3줄 요약 */
+function KeyPoints({ points }: { points: string[] }) {
+  return (
+    <ol className="key-points" aria-label="핵심 3줄 요약">
+      {points.map((p) => (
+        // 시세 줄은 참고 시세 범위와 같은 값 (단일 추정가 아님)
+        <li key={p} data-price={p.startsWith('참고 시세:') ? 'range' : undefined}>
+          {p}
+        </li>
+      ))}
+    </ol>
+  )
+}
+
+/** 클립보드에 복사. 막혀 있으면 숨은 입력란으로 한 번 더 시도 */
+async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text)
+    return true
+  } catch {
+    try {
+      const ta = document.createElement('textarea')
+      ta.value = text
+      ta.setAttribute('readonly', '')
+      ta.style.position = 'fixed'
+      ta.style.opacity = '0'
+      document.body.appendChild(ta)
+      ta.select()
+      const ok = document.execCommand('copy')
+      ta.remove()
+      return ok
+    } catch {
+      return false
+    }
+  }
 }
 
 function CompItem({ comp: c, kind }: { comp: Comp & { sources: Source[] }; kind: 'comp' | 'similar' }) {

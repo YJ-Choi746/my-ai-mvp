@@ -8,7 +8,7 @@ context: |
   ## 1. 프로젝트 개요
   - 서비스명: 빌디
   - 목표: 백엔드·DB 없이 브라우저에서 즉시 동작하는 프론트엔드 웹 MVP v1 구현 및 Vercel 배포
-  - 타깃 디바이스: 모바일 퍼스트 (최대 너비 440px 중앙 정렬 카드형 UI) + 데스크톱 대응
+  - 타깃 디바이스: 모바일 퍼스트 (아이폰 14 화면 390×844 기준, 데스크톱에서는 가운데 기기 틀로 표시)
 
   ## 2. 스펙 준수 원칙 (OpenSpec)
   - 모든 기능 구현 전 해당 Change 폴더(`openspec/changes/<change>/`)의 `proposal.md`, `design.md`(있으면), `specs/*/spec.md`, `tasks.md` 를 먼저 읽는다.

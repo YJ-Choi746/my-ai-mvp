@@ -18,7 +18,7 @@
 | NFR-01 | 단계별 로딩, 완료 전 버튼 비활성 | Day 09 NFR-01, Day 08 UT #1 | 249:1392 / 4:260 | SCRUM-28 | diagnosis-report → 단계별 진단 로딩 | 3단계 ✓, 완료 전 [리포트 보기] 비활성 | 명세 |
 | NFR-04 | 출처 표기율 100% | Day 09 NFR-04 | — | SCRUM-34 | diagnosis-report → 리스크 항목과 출처 / data-shortage → 비슷한 건물 3곳 | 표시된 수치 모두 출처 있음 | 명세 |
 | NFR-08 | 개인정보 미수집 | Day 09 NFR-08, Day 03 P1-Q7 | — | SCRUM-42 | address-input → 개인정보 입력 없음 / diagnosis-report → 다음 행동 버튼 | 진단 흐름 전체에 개인정보 입력란 0개 | 명세 |
-| NFR-09 | AI 실패 시 규칙 결과 표시 | Day 09 NFR-09, Day 10 AI 명세 ⑤ | 스토리보드 "진단리포트 로딩 실패" | SCRUM-44 (M3 → Mock 으로 앞당김) | app-shell → 오류 Fallback 체험 토글 / diagnosis-report → AI 설명 실패 시 규칙 결과 표시 | 토글 켜면 Fallback 리포트 + [설명 다시 만들기] | 명세 |
+| NFR-09 | AI 실패 시 규칙 결과 표시 | Day 09 NFR-09, Day 10 AI 명세 ⑤ | 스토리보드 "진단리포트 로딩 실패" | SCRUM-44 (M3 → Mock 으로 앞당김) | app-shell → 오류 Fallback 체험 토글 / diagnosis-report → AI 설명 실패 시 규칙 결과 표시 | 토글 켜면 Fallback 리포트 + [다시 시도] + 대체 수단 | 명세 |
 | ERR | 진단 실패 재시도 · 일부 자료 실패 | Day 07 시나리오 1·7 | 스토리보드 실패 토스트 4종 | SCRUM-58, 60 | diagnosis-report → 진단 실패 처리 / data-shortage → 일부 자료를 못 불러온 항목 | 입력 유지 + [다시 시도], 해당 항목만 회색 | 명세 |
 | DS | Hi-fi v2 디자인 토큰 · 440px 레이아웃 | — | Design Guideline 219:306 | — | app-shell → 모바일 퍼스트 카드 레이아웃 · Hi-fi v2 디자인 토큰 | 대비 4.5:1 이상, 375px 가로 스크롤 없음 | 명세 |
 | DEMO | 예시 데이터 · 오류 체험 · Mock 3종 | — | — | — | app-shell → Mock 시나리오 3종 · 예시 데이터 채우기 · 오류 Fallback 체험 토글 | 입력 없이 진단 시작, 외부 요청 0건 | 명세 |

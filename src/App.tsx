@@ -32,8 +32,6 @@ type Phase =
 
 /** 이 시간 안에 끝나지 않으면 시간 초과 오류 */
 export const DIAGNOSIS_TIMEOUT_MS = 15_000
-/** 모든 단계 ✓ 를 보여 준 뒤 리포트를 자동으로 여는 시간 */
-export const AUTO_OPEN_MS = 700
 
 export default function App() {
   const [screen, setScreen] = useState<Screen>('splash')
@@ -85,9 +83,14 @@ function Flow({ screen, setScreen }: { screen: Screen; setScreen: (s: Screen) =>
   // 화면이 바뀌면 맨 위부터 보이게
   useEffect(() => {
     document.documentElement.scrollTop = 0
+    // PC 에서는 아이폰 14 틀(.app) 안에서 스크롤하므로 틀도 맨 위로
+    const frame = document.querySelector('.app')
+    if (frame) frame.scrollTop = 0
   }, [screen, view.kind])
   // 이전 진단의 늦은 응답이 새 화면을 덮지 않도록 실행 번호로 구분
   const runId = useRef(0)
+  // [취소] — 기다리던 진단을 바로 끝내 중복 실행 잠금을 푼다
+  const cancelRef = useRef<(() => void) | null>(null)
 
   const startDiagnosis = useCallback(async () => {
     if (!draft.addressId) return
@@ -97,19 +100,27 @@ function Flow({ screen, setScreen }: { screen: Screen; setScreen: (s: Screen) =>
     setView({ kind: 'report' })
     setScreen('diagnosis')
     setPhase({ kind: 'loading', step: 0 })
+    const cancelled = new Promise<never>((_, reject) => {
+      cancelRef.current = () => reject(new Error('cancelled'))
+    })
     try {
-      const result = await withTimeout(
-        diagnose(draft.addressId, {
-          forceAiFailure: failNext,
-          onStep: (step) => {
-            if (id === runId.current) setPhase({ kind: 'loading', step })
-          },
-        }),
-        DIAGNOSIS_TIMEOUT_MS,
-      )
+      const result = await Promise.race([
+        withTimeout(
+          diagnose(draft.addressId, {
+            forceAiFailure: failNext,
+            onStep: (step) => {
+              if (id === runId.current) setPhase({ kind: 'loading', step })
+            },
+          }),
+          DIAGNOSIS_TIMEOUT_MS,
+        ),
+        cancelled,
+      ])
       if (id === runId.current) setPhase({ kind: 'done', result, opened: false })
     } catch (e) {
       if (id === runId.current) setPhase({ kind: 'error', message: errorMessage(e) })
+    } finally {
+      cancelRef.current = null
     }
   }, [draft.addressId, failNext, setScreen, question.reset])
 
@@ -120,13 +131,7 @@ function Flow({ screen, setScreen }: { screen: Screen; setScreen: (s: Screen) =>
     [],
   )
 
-  // 모든 단계가 끝나면 잠깐 ✓ 를 보여 준 뒤 리포트를 연다
-  const doneNotOpened = phase.kind === 'done' && !phase.opened
-  useEffect(() => {
-    if (!doneNotOpened) return
-    const t = setTimeout(openReport, AUTO_OPEN_MS)
-    return () => clearTimeout(t)
-  }, [doneNotOpened, openReport])
+  // 진단이 끝나도 자동으로 넘기지 않는다 — 사용자가 [리포트 보기] 를 눌러야 열림
 
   const ask = (entry: QuestionEntry) => {
     // 진단 1건당 무료 질문 1개
@@ -143,6 +148,13 @@ function Flow({ screen, setScreen }: { screen: Screen; setScreen: (s: Screen) =>
     if (question.waitlisted || !question.sent) return
     trackEvent(WAITLIST_EVENT, { questionType: question.sent.type })
     question.setWaitlisted()
+  }
+
+  // 분석 중 [취소]: 결과를 버리고 주소 화면으로 (조건·주소는 그대로)
+  const cancelDiagnosis = () => {
+    runId.current++
+    cancelRef.current?.()
+    setScreen('address')
   }
 
   const anotherAddress = () => {
@@ -207,6 +219,7 @@ function Flow({ screen, setScreen }: { screen: Screen; setScreen: (s: Screen) =>
           current={phase.kind === 'loading' ? phase.step : 0}
           done={phase.kind === 'done'}
           onOpenReport={openReport}
+          onCancel={cancelDiagnosis}
         />
       )
     }

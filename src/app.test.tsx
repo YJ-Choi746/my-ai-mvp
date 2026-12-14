@@ -9,8 +9,9 @@ async function finishDiagnosis() {
   await act(async () => {
     await vi.advanceTimersByTimeAsync(3100) // 진단 3초
   })
+  // 자동으로 넘어가지 않으므로 [리포트 보기] 를 직접 누른다
   await act(async () => {
-    await vi.advanceTimersByTimeAsync(800) // 모든 단계 ✓ 뒤 리포트 자동 열림 (타이머는 화면 갱신 뒤 시작)
+    screen.getByRole('button', { name: '리포트 보기' }).click()
   })
 }
 
@@ -47,7 +48,7 @@ describe('앱 틀과 시연 컨트롤 (app-shell-and-demo)', () => {
     await user.click(startBtn())
 
     const status = screen.getByRole('status', { name: '진단 단계' })
-    for (const label of ['주소 확인', '분석 중', '리포트']) expect(status.textContent).toContain(label)
+    for (const label of ['입력 확인 중', 'AI 분석 중', '결과 정리 중']) expect(status.textContent).toContain(label)
     await finishDiagnosis()
     expect(screen.getByRole('heading', { name: '진단 리포트' })).toBeTruthy()
     expect(document.body.textContent).toContain('진단 완료 · 출처 3건')
@@ -57,13 +58,16 @@ describe('앱 틀과 시연 컨트롤 (app-shell-and-demo)', () => {
   it('[오류 Fallback 체험] 을 켜면 Fallback 결과, 끄면 정상 결과', async () => {
     const user = setup()
     await user.click(within(demo()).getByRole('button', { name: '예시 데이터 채우기' }))
+    await user.click(within(demo()).getByRole('tab', { name: '오류 체험' }))
     await user.click(screen.getByRole('switch'))
+    expect(within(demo()).getByRole('tab', { name: '오류 체험 · 켜짐' })).toBeTruthy()
     await user.click(startBtn())
     await finishDiagnosis()
     expect(screen.getByRole('alert').textContent).toContain('쉬운 설명을 만들지 못했어요')
-    expect(screen.getByRole('button', { name: '설명 다시 만들기' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: '다시 시도' })).toBeTruthy()
 
     await user.click(screen.getByRole('switch'))
+    await user.click(within(demo()).getByRole('tab', { name: '시연용' }))
     await user.click(within(demo()).getByRole('button', { name: '예시 데이터 채우기' }))
     await user.click(startBtn())
     await finishDiagnosis()
@@ -84,11 +88,31 @@ describe('앱 틀과 시연 컨트롤 (app-shell-and-demo)', () => {
     expect(screen.getByRole('heading', { name: '진단 리포트' })).toBeTruthy()
   })
 
-  it('시연 영역을 접으면 한 줄로 줄어든다', async () => {
+  it('시연용 · 오류 체험은 탭으로 나뉘어 한 번에 한 묶음만 보인다', async () => {
+    const user = setup()
+    const tab = (name: string) => within(demo()).getByRole('tab', { name })
+    // 처음에는 [시연용] 탭이 열려 있고 오류 토글은 숨어 있음
+    expect(tab('시연용').getAttribute('aria-selected')).toBe('true')
+    expect(within(demo()).getByRole('button', { name: '예시 데이터 채우기' })).toBeTruthy()
+    expect(within(demo()).queryByRole('switch')).toBeNull()
+
+    await user.click(tab('오류 체험'))
+    expect(tab('오류 체험').getAttribute('aria-selected')).toBe('true')
+    expect(within(demo()).getByRole('switch')).toBeTruthy()
+    expect(within(demo()).queryByRole('button', { name: '예시 데이터 채우기' })).toBeNull()
+
+    // 열린 탭을 다시 누르면 접힘
+    await user.click(tab('오류 체험'))
+    expect(within(demo()).queryByRole('switch')).toBeNull()
+    expect(within(demo()).queryByRole('tabpanel')).toBeNull()
+  })
+
+  it('시연 영역을 접으면 탭 한 줄로 줄어든다', async () => {
     const user = setup()
     await user.click(within(demo()).getByRole('button', { name: '접기' }))
-    expect(within(demo()).queryByRole('switch')).toBeNull()
-    expect(within(demo()).getByRole('button', { name: '펼치기' })).toBeTruthy()
+    expect(within(demo()).queryByRole('tabpanel')).toBeNull()
+    expect(within(demo()).queryByRole('button', { name: '예시 데이터 채우기' })).toBeNull()
+    expect(within(demo()).getAllByRole('tab')).toHaveLength(2)
     expect(screen.getByRole('button', { name: '3분 무료 진단 받기' })).toBeTruthy()
   })
 })
@@ -219,7 +243,7 @@ describe('시작 안내 → 조건 선택 → 주소 선택 (address-input)', ()
     await user.dblClick(btn)
     expect(spy).toHaveBeenCalledTimes(1)
     expect(screen.getByRole('heading', { name: '진단 중 · 잠시만 기다려 주세요' })).toBeTruthy()
-    expect(screen.getByRole('status', { name: '진단 단계' }).textContent).toContain('주소 확인')
+    expect(screen.getByRole('status', { name: '진단 단계' }).textContent).toContain('입력 확인 중')
   })
 
   it('시작 안내 → 진단 시작까지 개인정보 입력란이 0개다 (tasks 3.4)', async () => {

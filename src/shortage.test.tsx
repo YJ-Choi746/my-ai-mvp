@@ -1,7 +1,7 @@
 import { act, cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import App, { AUTO_OPEN_MS } from './App'
+import App from './App'
 import { SCENARIOS } from './mocks/scenarios'
 import type { Comp, DiagnosisResult } from './mocks/types'
 import {
@@ -87,7 +87,9 @@ async function openReportFor(user: ReturnType<typeof setup>, search: string) {
   await user.click(within(screen.getByRole('list', { name: '주소 검색 결과' })).getAllByRole('button')[0])
   await user.click(screen.getByRole('button', { name: '무료 진단 받기' }))
   await advance(3100)
-  await advance(AUTO_OPEN_MS + 50)
+  await act(async () => {
+    screen.getByRole('button', { name: '리포트 보기' }).click()
+  })
   expect(screen.getByRole('heading', { name: '진단 리포트' })).toBeTruthy()
 }
 
@@ -109,7 +111,7 @@ describe('데이터 부족 리포트 화면 (시나리오 ② 성수이로)', ()
     expect(current[0].textContent).toBe('○ 판단 보류')
     expect(current[0].className).toContain('signal--hold')
 
-    const summary = screen.getByRole('heading', { name: /종합 판단/ }).parentElement!
+    const summary = screen.getByRole('heading', { name: /종합 판단/ }).closest('section')!
     expect(summary.textContent).toContain(SHORTAGE_REASON)
     expect(summary.textContent).toContain(SHORTAGE_NOT_SAFE)
     expect(document.body.textContent).toMatch(/진단 완료 · 출처 \d건 · 기준일/)

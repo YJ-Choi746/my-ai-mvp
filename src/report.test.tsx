@@ -1,7 +1,7 @@
 import { act, cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import App, { AUTO_OPEN_MS, DIAGNOSIS_TIMEOUT_MS } from './App'
+import App, { DIAGNOSIS_TIMEOUT_MS } from './App'
 import * as diagnoseModule from './mocks/diagnose'
 import { DISCLAIMER } from './report/view'
 
@@ -39,10 +39,12 @@ async function openReport(user: ReturnType<typeof setup>, search?: string) {
   expect(screen.getByRole('heading', { name: '진단 리포트' })).toBeTruthy()
 }
 
-/** 진단 3초 → (화면 갱신 뒤 시작하는) 자동 열림 타이머 */
+/** 진단 3초 → [리포트 보기] 클릭 (자동으로 넘어가지 않음) */
 async function finish() {
   await advance(3100)
-  await advance(AUTO_OPEN_MS + 50)
+  await act(async () => {
+    screen.getByRole('button', { name: '리포트 보기' }).click()
+  })
 }
 
 describe('진단 로딩 (tasks 1.1)', () => {
@@ -53,27 +55,30 @@ describe('진단 로딩 (tasks 1.1)', () => {
     vi.restoreAllMocks()
   })
 
-  it('단계가 차례로 ✓ 되고, 완료 전 [리포트 보기] 는 비활성이며, 끝나면 리포트가 열린다', async () => {
+  it('단계가 차례로 ✓ 되고, 완료 전 [리포트 보기] 는 비활성이며, 끝나도 자동으로 넘어가지 않고 [리포트 보기] 를 눌러야 열린다', async () => {
     const user = setup()
     await startWith(user)
     const steps = () => screen.getByRole('status', { name: '진단 단계' })
     const report = () => screen.getByRole('button', { name: '리포트 보기' })
 
-    expect(steps().textContent).toContain('주소 확인 진행 중')
+    expect(steps().textContent).toContain('입력 확인 중 진행')
     expect(report()).toHaveProperty('disabled', true)
 
     await advance(1000)
-    expect(steps().textContent).toContain('주소 확인 완료')
-    expect(steps().textContent).toContain('분석 중 진행 중')
+    expect(steps().textContent).toContain('입력 확인 중 완료')
+    expect(steps().textContent).toContain('AI 분석 중 진행')
     expect(report()).toHaveProperty('disabled', true)
     await user.click(report()) // 눌러도 반응 없음
     expect(screen.queryByRole('heading', { name: '진단 리포트' })).toBeNull()
 
     await advance(2050)
-    expect(steps().textContent).toContain('리포트 완료')
+    expect(steps().textContent).toContain('결과 정리 중 완료')
     expect(report()).toHaveProperty('disabled', false)
 
-    await advance(AUTO_OPEN_MS)
+    // 자동으로 넘어가지 않는다
+    await advance(2000)
+    expect(screen.queryByRole('heading', { name: '진단 리포트' })).toBeNull()
+    await user.click(report())
     expect(screen.getByRole('heading', { name: '진단 리포트' })).toBeTruthy()
   })
 
@@ -150,7 +155,7 @@ describe('진단 리포트 본문', () => {
   it('상담 질문 3가지와 맨 아래 참고 정보 고지가 있다 (tasks 2.4)', async () => {
     const user = setup()
     await openReport(user)
-    const q = screen.getByRole('heading', { name: '상담에서 확인할 질문 3가지' }).parentElement!
+    const q = screen.getByRole('heading', { name: '상담에서 확인할 질문 3가지' }).closest('section')!
     expect(within(q).getAllByRole('listitem')).toHaveLength(3)
     expect(screen.getByText(DISCLAIMER)).toBeTruthy()
   })
@@ -214,9 +219,11 @@ describe('진단 실패 처리', () => {
     expect(screen.getByRole('alert').textContent).toContain('진단이 평소보다 오래 걸려요. 다시 시도해 주세요.')
   })
 
-  it('AI 설명 실패: 신호등·리스크·시세·출처는 그대로, 요약 자리에 안내 + [설명 다시 만들기] (tasks 3.2)', async () => {
+  it('AI 설명 실패: 신호등·리스크·시세·출처는 그대로, 요약 자리에 원인 안내 + [다시 시도] + 대체 수단 (tasks 3.2)', async () => {
     const user = setup()
+    await user.click(within(demo()).getByRole('tab', { name: '오류 체험' }))
     await user.click(screen.getByRole('switch'))
+    await user.click(within(demo()).getByRole('tab', { name: '시연용' }))
     await openReport(user)
     expect(screen.getByRole('alert').textContent).toContain('쉬운 설명을 만들지 못했어요. 원문 자료를 함께 보여 드려요.')
     expect(screen.getByRole('alert').textContent).toContain('규칙 결과:')
@@ -225,8 +232,9 @@ describe('진단 실패 처리', () => {
     expect(screen.getByRole('heading', { name: '리스크 항목' })).toBeTruthy()
 
     // 토글을 끄고 다시 만들면 쉬운 설명이 나온다
+    await user.click(within(demo()).getByRole('tab', { name: '오류 체험 · 켜짐' }))
     await user.click(screen.getByRole('switch'))
-    await user.click(screen.getByRole('button', { name: '설명 다시 만들기' }))
+    await user.click(screen.getByRole('button', { name: '다시 시도' }))
     await finish()
     expect(screen.queryByRole('alert')).toBeNull()
     expect(document.body.textContent).toContain('최근 3년 주변 거래가 꾸준해')

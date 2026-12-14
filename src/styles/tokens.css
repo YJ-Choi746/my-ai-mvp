@@ -53,7 +53,9 @@
   --shadow-card: 0 4px 16px rgba(11, 11, 11, 0.08); /* 노랑 면 위 흰 카드에만 */
 
   /* 레이아웃 */
-  --app-max-width: 440px;
+  --app-max-width: 390px;      /* 아이폰 14 화면 너비 (pt) */
+  --app-height: 844px;         /* 아이폰 14 화면 높이 (pt) */
+  --radius-device: 47px;       /* 아이폰 14 화면 모서리 */
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;

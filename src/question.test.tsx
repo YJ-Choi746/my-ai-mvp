@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import App, { AUTO_OPEN_MS } from './App'
+import App from './App'
 import * as questionModule from './mocks/question'
 import { SCENARIOS } from './mocks/scenarios'
 import type { DiagnosisResult } from './mocks/types'
@@ -103,7 +103,9 @@ async function openReport(user: User, search?: string) {
   }
   await user.click(screen.getByRole('button', { name: '무료 진단 받기' }))
   await advance(3100)
-  await advance(AUTO_OPEN_MS + 50)
+  await act(async () => {
+    screen.getByRole('button', { name: '리포트 보기' }).click()
+  })
   expect(screen.getByRole('heading', { name: '진단 리포트' })).toBeTruthy()
 }
 
@@ -281,6 +283,7 @@ describe('질문 흐름 (화면)', () => {
     const user = setup()
     await openReport(user)
     await fillQuestion(user)
+    await user.click(within(demo()).getByRole('tab', { name: '오류 체험' }))
     await user.click(within(demo()).getByRole('switch'))
     await user.click(sendBtn())
     await advance(900)
@@ -315,7 +318,9 @@ describe('질문 흐름 (화면)', () => {
     await user.click(within(demo()).getByRole('button', { name: '예시 데이터 채우기' }))
     await user.click(screen.getByRole('button', { name: '무료 진단 받기' }))
     await advance(3100)
-    await advance(AUTO_OPEN_MS + 50)
+    await act(async () => {
+      screen.getByRole('button', { name: '리포트 보기' }).click()
+    })
     await user.click(within(unknownItem('주변 개발 계획')).getByRole('button', { name: '전문가에게 질문' }))
     expect(screen.getByRole('heading', { name: '전문가에게 질문' })).toBeTruthy()
   })
@@ -367,7 +372,7 @@ describe('질문 흐름 (화면)', () => {
     expect(getEvents()).toHaveLength(1)
     expect(getEvents()[0]).toMatchObject({ name: WAITLIST_EVENT, props: { questionType: '데이터' } })
     expect(within(demo()).getByText('기록된 이벤트 1건')).toBeTruthy()
-    expect(document.querySelectorAll('input')).toHaveLength(1) // 시연 토글만, 결제·개인정보 입력 없음
+    expect(document.querySelectorAll('input')).toHaveLength(0) // 결제·개인정보 입력 없음 (시연 토글은 [오류 체험] 탭 안)
   })
 })
 
