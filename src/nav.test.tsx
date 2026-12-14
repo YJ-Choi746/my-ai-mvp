@@ -38,7 +38,7 @@ describe('하단 메뉴바', () => {
     })
     expect(navBtn('내 매물').getAttribute('aria-current')).toBe('page')
     // 미확인 항목의 [전문가 상담 예약] → 전문가 찾기 탭
-    await user.click(screen.getAllByRole('button', { name: '전문가 상담 예약' })[0])
+    await user.click(screen.getByRole('button', { name: '전문가 상담 예약' }))
     expect(navBtn('전문가 찾기').getAttribute('aria-current')).toBe('page')
   })
 

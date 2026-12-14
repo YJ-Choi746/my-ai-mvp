@@ -25,6 +25,8 @@ import { SentScreen } from './screens/SentScreen'
 import { ReportScreen } from './screens/ReportScreen'
 import { SaveSheet } from './screens/SaveSheet'
 import { ListingModal } from './screens/ListingModal'
+import { ConsultTypeScreen } from './screens/ConsultTypeScreen'
+import type { QuestionType } from './mocks/types'
 import { LISTINGS, suggestListings } from './mocks/listings'
 import { SettingsScreen } from './screens/SettingsScreen'
 import { SplashScreen } from './screens/SplashScreen'
@@ -48,6 +50,8 @@ type Screen =
   | 'booking'
   | 'payment'
   | 'booked'
+  /** 리포트 '이 진단이 모르는 것' → 상담 분야 고르기 */
+  | 'consultType'
 
 
 /** 리포트 위에 열리는 질문 흐름 (unknowns-and-question) */
@@ -131,6 +135,8 @@ function Flow({ screen, setScreen }: { screen: Screen; setScreen: (s: Screen) =>
   const [bookings, setBookings] = useState<Booking[]>([])
   // 리포트 미확인 항목에서 들어오면 예약의 "추가 질문" 에 미리 채움
   const [consultTopic, setConsultTopic] = useState('')
+  // 예약 화면의 [이전]: 분야 고르기에서 왔으면 그리로
+  const [bookingFrom, setBookingFrom] = useState<'detail' | 'type'>('detail')
   // 메뉴바 위 짧은 안내 (2초)
   const [toast, setToast] = useState<{ id: number; text: string } | null>(null)
   const showToast = useCallback((text: string) => setToast({ id: Date.now(), text }), [])
@@ -293,7 +299,7 @@ function Flow({ screen, setScreen }: { screen: Screen; setScreen: (s: Screen) =>
   const navTab: NavTab | null =
     screen === 'explore'
       ? 'explore'
-      : screen === 'experts' || screen === 'expertDetail' || screen === 'booking'
+      : screen === 'experts' || screen === 'expertDetail' || screen === 'booking' || screen === 'consultType'
         ? 'experts'
         : screen === 'settings'
           ? 'settings'
@@ -366,6 +372,25 @@ function Flow({ screen, setScreen }: { screen: Screen; setScreen: (s: Screen) =>
             }}
           />
         )
+      case 'consultType': {
+        const unknowns = phase.kind === 'done' ? phase.result.unknowns : []
+        return (
+          <ConsultTypeScreen
+            unknowns={unknowns}
+            onBack={() => setScreen('diagnosis')}
+            onNext={(type: QuestionType) => {
+              const related = unknowns.filter((u) => u.suggestedType === type).map((u) => u.label)
+              setConsultTopic(
+                `[${type}] ${related.length ? `${related.join(', ')}에 대해 ` : ''}상담받고 싶어요.`,
+              )
+              // 분야에 맞는 전문가 (시연용 매칭)
+              setExpertId(type === '세금·법률' ? 'E2' : 'E1')
+              setBookingFrom('type')
+              setScreen('booking')
+            }}
+          />
+        )
+      }
       case 'expertDetail':
       case 'booking':
       case 'payment':
@@ -378,7 +403,14 @@ function Flow({ screen, setScreen }: { screen: Screen; setScreen: (s: Screen) =>
         const questions = phase.kind === 'done' && hasReport ? buildReportView(phase.result).questions : []
         if (screen === 'expertDetail')
           return (
-            <ExpertDetailScreen expert={expert} onBack={() => setScreen('experts')} onBook={() => setScreen('booking')} />
+            <ExpertDetailScreen
+              expert={expert}
+              onBack={() => setScreen('experts')}
+              onBook={() => {
+                setBookingFrom('detail')
+                setScreen('booking')
+              }}
+            />
           )
         if (screen === 'booking' || !booking)
           return (
@@ -387,7 +419,7 @@ function Flow({ screen, setScreen }: { screen: Screen; setScreen: (s: Screen) =>
               propertyLabel={propertyLabel}
               questions={questions}
               initialExtra={consultTopic}
-              onBack={() => setScreen('expertDetail')}
+              onBack={() => setScreen(bookingFrom === 'type' ? 'consultType' : 'expertDetail')}
               onSoon={() => showToast(NAV_SOON)}
               onNext={(b) => {
                 setBooking(b)
@@ -505,6 +537,7 @@ function Flow({ screen, setScreen }: { screen: Screen; setScreen: (s: Screen) =>
               onSaveResult={() => setSaveSheet(true)}
               suggestions={draft.addressId ? suggestListings(draft.addressId) : []}
               onOpenListing={setListingId}
+              onConsultPick={() => setScreen('consultType')}
               onConsult={(topic) => {
                 setConsultTopic(topic ? `${topic}에 대해 상담받고 싶어요.` : '')
                 setScreen('experts')

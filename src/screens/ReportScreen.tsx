@@ -48,6 +48,7 @@ export function ReportScreen({
   savedLabel,
   onSaveResult,
   onConsult,
+  onConsultPick = () => {},
   suggestions = [],
   onOpenListing = () => {},
 }: {
@@ -66,6 +67,8 @@ export function ReportScreen({
   onSaveResult: () => void
   /** [전문가 상담] · 미확인 항목 → 전문가 찾기 → 예약 (topic 은 예약의 추가 질문에 미리 채움) */
   onConsult: (topic?: string) => void
+  /** '이 진단이 모르는 것' [전문가 상담 예약] → 상담 분야 고르기 */
+  onConsultPick?: () => void
   /** 데이터 부족일 때 보여 줄 다른 매물 3개 */
   suggestions?: Address[]
   onOpenListing?: (addressId: string) => void
@@ -344,16 +347,12 @@ export function ReportScreen({
                 <li key={u.id} className="risk unknown">
                   <strong>{u.label}</strong>
                   <p className="risk__summary text-secondary">{u.reason}</p>
-                  <ActionButton
-                    variant="secondary"
-                    className="btn--compact"
-                    onClick={() => onConsult(u.label)}
-                  >
-                    전문가 상담 예약
-                  </ActionButton>
                 </li>
               ))}
             </ul>
+            <ActionButton variant="secondary" onClick={onConsultPick}>
+              전문가 상담 예약
+            </ActionButton>
           </section>
         )}
 

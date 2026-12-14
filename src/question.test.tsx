@@ -150,18 +150,20 @@ describe('질문 흐름 (화면)', () => {
     ['① 정상', null],
     ['② 데이터 부족', '성수이로'],
     ['③ Fallback', '도산대로'],
-  ])('%s 리포트: 고지 위에 미확인 항목 3개 이상 + 각 [전문가 상담 예약] (tasks 1.2)', async (_, search) => {
+  ])('%s 리포트: 고지 위에 미확인 항목 3개 이상 + 상자 아래 [전문가 상담 예약] 1개 (tasks 1.2)', async (_, search) => {
     const user = setup()
     await openReport(user, search ?? undefined)
     const list = screen.getByRole('list', { name: '이 진단이 모르는 것' })
     const items = within(list).getAllByRole('listitem')
     expect(items.length).toBeGreaterThanOrEqual(3)
-    for (const li of items) expect(within(li).getByRole('button', { name: '전문가 상담 예약' })).toBeTruthy()
+    for (const li of items) expect(within(li).queryByRole('button')).toBeNull()
+    const box = list.closest('section')!
+    expect(within(box).getAllByRole('button', { name: '전문가 상담 예약' })).toHaveLength(1)
     const disclaimer = screen.getByText(DISCLAIMER)
     expect(list.compareDocumentPosition(disclaimer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
-  it('정상 리포트에는 매니저 무료 질문이 없고, 미확인 항목은 전문가 예약으로 (항목 이름이 추가 질문에 채워짐)', async () => {
+  it('정상 리포트에는 매니저 무료 질문이 없고, [전문가 상담 예약] → 분야 3개 중 고르기 → 예약 화면 (분야·관련 항목이 추가 질문에 채워짐)', async () => {
     const user = setup()
     await openReport(user, undefined)
     await user.click(screen.getByRole('button', { name: '다른 건물 진단하기' }))
@@ -172,11 +174,21 @@ describe('질문 흐름 (화면)', () => {
       screen.getByRole('button', { name: '리포트 보기' }).click()
     })
     expect(screen.queryByRole('button', { name: '매니저에게 무료로 물어보기' })).toBeNull()
-    await user.click(within(unknownItem('주변 개발 계획')).getByRole('button', { name: '전문가 상담 예약' }))
-    expect(screen.getByRole('heading', { name: '전문가 찾기' })).toBeTruthy()
-    await user.click(screen.getAllByRole('button', { name: '프로필 및 예약 가능 시간 보기' })[0])
-    await user.click(screen.getByRole('button', { name: '상담 예약하기' }))
-    expect((screen.getByLabelText('추가 질문') as HTMLTextAreaElement).value).toBe('주변 개발 계획에 대해 상담받고 싶어요.')
+    expect(unknownItem('주변 개발 계획')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: '전문가 상담 예약' }))
+    expect(screen.getByRole('heading', { name: '전문가 상담 예약' })).toBeTruthy()
+    for (const t of ['데이터', '가격·거래', '세금·법률']) expect(typeBtn(t)).toBeTruthy()
+    const go = screen.getByRole('button', { name: '다음 · 예약하기' })
+    expect(go).toHaveProperty('disabled', true)
+    await user.click(typeBtn('가격·거래'))
+    await user.click(go)
+    expect(screen.getByRole('heading', { name: '상담 예약' })).toBeTruthy()
+    const extra = (screen.getByLabelText('추가 질문') as HTMLTextAreaElement).value
+    expect(extra.startsWith('[가격·거래]')).toBe(true)
+    expect(extra).toContain('주변 개발 계획')
+    // [이전] 은 분야 고르기로
+    await user.click(screen.getByRole('button', { name: '이전 단계로' }))
+    expect(screen.getByRole('heading', { name: '전문가 상담 예약' })).toBeTruthy()
   })
 
   it('데이터 부족 리포트의 [매니저에게 무료로 물어보기] 에서 들어오면 데이터 유형 선택, 유형은 바꿀 수 있다 · 유형 3종 설명 (tasks 2.1, 2.3)', async () => {
