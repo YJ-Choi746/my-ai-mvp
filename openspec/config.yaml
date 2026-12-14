@@ -1,13 +1,30 @@
 schema: spec-driven
 
-# Project context (optional)
-# Add only constraints that should guide OpenSpec artifacts and workflows.
-# Include constraints an agent cannot infer by reading the code.
-# Keep general project documentation and discoverable codebase facts out.
-# Example:
-#   context: |
-#     Designs and tasks must cover Windows, macOS, and Linux
-#     Write all artifacts in Spanish
+# Project context
+# OpenSpec 이 proposal·spec·tasks 를 만들 때 항상 따르는 프로젝트 규칙
+context: |
+  # CLAUDE.md — 프로젝트 개발 규칙
+
+  ## 1. 프로젝트 개요
+  - 서비스명: 빌디
+  - 목표: 백엔드·DB 없이 브라우저에서 즉시 동작하는 프론트엔드 웹 MVP v1 구현 및 Vercel 배포
+  - 타깃 디바이스: 모바일 퍼스트 (아이폰 14 화면 390×844 기준, 데스크톱에서는 가운데 기기 틀로 표시)
+
+  ## 2. 스펙 준수 원칙 (OpenSpec)
+  - 모든 기능 구현 전 해당 Change 폴더(`openspec/changes/<change>/`)의 `proposal.md`, `design.md`(있으면), `specs/*/spec.md`, `tasks.md` 를 먼저 읽는다.
+  - 스펙에 없는 기능(로그인·결제·관리자 페이지 등 Won't 항목)은 임의로 추가하지 않는다.
+  - 작업 완료 시 `tasks.md` 의 해당 체크박스를 `[x]` 로 업데이트한다.
+
+  ## 3. UI · 컬러 시스템 (Figma Hi-fi v2 · WCAG AA)
+  - 폰트: Noto Sans KR (로고만 Inter Semi Bold)
+  - 화면 구성: 노랑 #F6D552 상단 면(30~50%) + 흰 #FFFFFF 카드·바텀시트, 그룹 카드 #F5F6F4
+  - 메인 CTA: 검정 #0B0B0B 버튼 + 흰 글자. 노랑을 글자색으로 쓰지 않음
+  - 신호등: 양호 #067647 / 주의 #B54708 / 위험 #B42318 / 판단 보류 회색. 기호(● ▲ ■ ○)와 글자를 함께 표시
+  - 필수 상태 UI: 모든 핵심 AI 화면은 Normal · Loading(단계 문구 3개) · Empty · Error(재시도+대체 수단) · Active(중복 클릭 방지)를 구현한다.
+  ## 4. 데이터 & 배포 제약
+  - 외부 LLM API 키나 DB 연결 없이 현실적인 한국어 Mock 데이터(시나리오 2~3종)로 동작하게 한다.
+  - 사용자가 입력 없이도 바로 체험할 수 있는 [예시 데이터 채우기] 버튼과 [오류 Fallback 체험] 토글을 포함한다.
+  - `npm run build` 가 에러 없이 통과하여 Vercel CI/CD 자동 배포가 즉시 성공해야 한다.
 
 # Per-artifact rules (optional)
 # Add custom rules for specific artifacts.

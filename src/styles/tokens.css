@@ -1,0 +1,75 @@
+/*
+ * 빌디 디자인 토큰 — Figma "Design Guideline" 04-1 Hi-fi 컬러 v2 (노드 219:306)
+ * 이름은 Figma 변수 이름을 따른다. 화면 코드에서는 색 값을 직접 쓰지 말고 이 변수만 쓴다.
+ */
+:root {
+  /* 브랜드 */
+  --brand-yellow: #f6d552;       /* 화면 30~50% 면, 스플래시 100% */
+  --brand-yellow-deep: #ebb745;  /* 노랑 위 눌림 */
+  --brand-yellow-pale: #fef7d6;  /* 흰 배경 위 선택·안내 */
+  --brand-amber: #f3b348;        /* 새 항목·추천 점만 */
+
+  /* 표면 */
+  --bg-surface: #ffffff;         /* 카드·바텀시트 */
+  --bg-group: #f5f6f4;           /* 그룹 카드·입력창 */
+  --line: #e6e6e3;               /* 꼭 필요한 구분선만 */
+  --bg-inverse: #0b0b0b;         /* 메인 CTA */
+
+  /* 글자 (노랑을 글자색으로 쓰지 않음) */
+  --text-primary: #0b0b0b;
+  --text-secondary: #696969;     /* 노랑 위 금지 */
+  --text-on-yellow-sub: #3d3d3d; /* 노랑 위 보조 */
+  --text-tertiary: #a6a6a6;      /* 메타 정보만, 본문 금지 */
+  --text-inverse: #ffffff;
+
+  /* 신호등 (기호 + 글자와 함께) */
+  --signal-safe: #067647;
+  --signal-safe-bg: #e3f8ec;
+  --signal-caution: #b54708;
+  --signal-caution-bg: #fff1e3;
+  --signal-danger: #b42318;
+  --signal-danger-bg: #fee4e2;
+  --signal-hold: #696969;
+  --signal-hold-bg: #f5f6f4;
+
+  /* 매물 탐색 지도 그림 (Figma D1-2 회색 선 지도) */
+  --map-edge: #cfcfcc;
+  --map-artery: #a9a9a6;
+  --map-bldg-edge: #c4c4c1;
+  --map-label: #b9b9b6;
+  --map-pin-dot: #7a6a2c;
+
+  /* 알림톡 미리보기 (카카오톡 대화방 배경 흉내, 미리보기 전용) */
+  --talk-bg: #abc1d1;
+
+  /* 오류 */
+  --error: #b42318;
+
+  /* 글꼴 — 외부 글꼴 CDN 은 쓰지 않음 (외부 요청 0건) */
+  --font-body: 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif;
+  --font-logo: 'Inter', 'Noto Sans KR', system-ui, sans-serif;
+  --line-height: 1.5;
+  --fs-caption: 12px;
+  --fs-body: 15px;
+  --fs-title: 18px;
+  --fs-headline: 24px;
+
+  /* 모양 */
+  --radius-card: 20px;
+  --radius-sheet: 28px;
+  --radius-button: 12px;
+  --radius-tile: 16px;
+  --size-tile: 52px;
+  --shadow-card: 0 4px 16px rgba(11, 11, 11, 0.08); /* 노랑 면 위 흰 카드에만 */
+
+  /* 레이아웃 */
+  --app-max-width: 390px;      /* 아이폰 14 화면 너비 (pt) */
+  --app-height: 844px;         /* 아이폰 14 화면 높이 (pt) */
+  --radius-device: 47px;       /* 아이폰 14 화면 모서리 */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+}
