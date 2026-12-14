@@ -39,7 +39,8 @@
 
 | Change (예정) | 요구사항 | Jira | 스프린트 |
 |---|---|---|---|
-| 6 consult-request-and-consent | 상담 신청, US-07 결과 알림톡(Mock), P-08·09 | SCRUM-50, 75, 21, 71 | M2 |
+| 6 result-notification | US-07 결과 알림톡(Mock) — 정보성 동의 · 광고성 선택 분리 · 실패 시 사이트 알림함 (Must ④) | SCRUM-21, 40, 70, 71 | M2 · **구현 완료** |
+| 6b consult-request | 상담 신청, P-09 공유 | SCRUM-50, 75 | M2 |
 | 7 home-and-limit | US-05 무료 횟수, P-02, P-13 홈 빈 상태, 매물 저장 | SCRUM-9, 64 | 미배정 |
 | 8 lease-diagnosis | 전·월세 계약 진단 | **없음 — Jira Story·Notion 요구사항 새로 필요** | 미정 |
 

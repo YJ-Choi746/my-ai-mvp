@@ -19,7 +19,7 @@ export function SplashScreen({ onStart }: { onStart: () => void }) {
 
       <div className="splash__hero">
         <span className="pill">무료 · 약 3분</span>
-        <span className="tile" aria-hidden="true">
+        <span className="splash__logo" aria-hidden="true">
           <IconBuilding />
         </span>
         <h1 className="headline splash__title">

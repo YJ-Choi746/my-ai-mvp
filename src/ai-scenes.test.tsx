@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 import * as diagnoseModule from './mocks/diagnose'
 import { AI_FAIL_CAUSE, COPY_DONE, COPY_FAIL, DISCLAIMER, TEMPLATE_NOTE, TOAST_MS } from './report/view'
+import { demo } from './test/demo'
 
 /** AI 3장면(대기 · 결과 · 오류 Fallback) 디테일 보강 기준 */
 
@@ -18,7 +19,6 @@ const advance = (ms: number) =>
     await vi.advanceTimersByTimeAsync(ms)
   })
 
-const demo = () => screen.getByRole('complementary', { name: '시연용 컨트롤' })
 
 async function startWith(user: ReturnType<typeof setup>, search?: string) {
   await user.click(within(demo()).getByRole('button', { name: '예시 데이터 채우기' }))

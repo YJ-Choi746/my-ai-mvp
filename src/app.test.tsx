@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 import * as diagnoseModule from './mocks/diagnose'
+import { demo } from './test/demo'
 
 /** 실제 지연(3초) 대신 가짜 타이머로 진단을 끝까지 진행 */
 async function finishDiagnosis() {
@@ -21,7 +22,6 @@ function setup() {
   return user
 }
 
-const demo = () => screen.getByRole('complementary', { name: '시연용 컨트롤' })
 const startBtn = () => screen.getByRole('button', { name: '무료 진단 받기' })
 
 describe('앱 틀과 시연 컨트롤 (app-shell-and-demo)', () => {
@@ -88,32 +88,35 @@ describe('앱 틀과 시연 컨트롤 (app-shell-and-demo)', () => {
     expect(screen.getByRole('heading', { name: '진단 리포트' })).toBeTruthy()
   })
 
-  it('시연용 · 오류 체험은 탭으로 나뉘어 한 번에 한 묶음만 보인다', async () => {
+  it('시연 도구는 오른쪽 위 [시연] 버튼으로 열고 닫고, 시연용 · 오류 체험은 탭으로 나뉜다', async () => {
     const user = setup()
-    const tab = (name: string) => within(demo()).getByRole('tab', { name })
-    // 처음에는 [시연용] 탭이 열려 있고 오류 토글은 숨어 있음
+    const aside = screen.getByRole('complementary', { name: '시연용 컨트롤' })
+    const toggle = within(aside).getByRole('button', { name: '시연 도구' })
+    // 처음에는 접혀 있어 화면을 가리지 않음
+    expect(toggle.getAttribute('aria-expanded')).toBe('false')
+    expect(within(aside).queryByRole('tablist')).toBeNull()
+    expect(screen.getByRole('button', { name: '3분 무료 진단 받기' })).toBeTruthy()
+
+    await user.click(toggle)
+    const tab = (name: string) => within(aside).getByRole('tab', { name })
     expect(tab('시연용').getAttribute('aria-selected')).toBe('true')
-    expect(within(demo()).getByRole('button', { name: '예시 데이터 채우기' })).toBeTruthy()
-    expect(within(demo()).queryByRole('switch')).toBeNull()
+    expect(within(aside).getByRole('button', { name: '예시 데이터 채우기' })).toBeTruthy()
+    expect(within(aside).queryByRole('switch')).toBeNull()
 
     await user.click(tab('오류 체험'))
-    expect(tab('오류 체험').getAttribute('aria-selected')).toBe('true')
-    expect(within(demo()).getByRole('switch')).toBeTruthy()
-    expect(within(demo()).queryByRole('button', { name: '예시 데이터 채우기' })).toBeNull()
+    expect(within(aside).getByRole('switch')).toBeTruthy()
+    expect(within(aside).queryByRole('button', { name: '예시 데이터 채우기' })).toBeNull()
 
-    // 열린 탭을 다시 누르면 접힘
-    await user.click(tab('오류 체험'))
-    expect(within(demo()).queryByRole('switch')).toBeNull()
-    expect(within(demo()).queryByRole('tabpanel')).toBeNull()
+    await user.click(within(aside).getByRole('button', { name: '닫기' }))
+    expect(within(aside).queryByRole('tablist')).toBeNull()
   })
 
-  it('시연 영역을 접으면 탭 한 줄로 줄어든다', async () => {
+  it('[예시 데이터 채우기] 를 누르면 시연 창이 닫히고 주소 화면으로 간다', async () => {
     const user = setup()
-    await user.click(within(demo()).getByRole('button', { name: '접기' }))
-    expect(within(demo()).queryByRole('tabpanel')).toBeNull()
-    expect(within(demo()).queryByRole('button', { name: '예시 데이터 채우기' })).toBeNull()
-    expect(within(demo()).getAllByRole('tab')).toHaveLength(2)
-    expect(screen.getByRole('button', { name: '3분 무료 진단 받기' })).toBeTruthy()
+    await user.click(within(demo()).getByRole('button', { name: '예시 데이터 채우기' }))
+    const aside = screen.getByRole('complementary', { name: '시연용 컨트롤' })
+    expect(within(aside).getByRole('button', { name: '시연 도구' }).getAttribute('aria-expanded')).toBe('false')
+    expect(screen.getByRole('searchbox', { name: '진단할 건물 주소' })).toBeTruthy()
   })
 })
 

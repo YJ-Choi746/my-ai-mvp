@@ -2,6 +2,7 @@ import { act, cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
+import { demo as openDemo } from './test/demo'
 import { SCENARIOS } from './mocks/scenarios'
 import type { Comp, DiagnosisResult } from './mocks/types'
 import {
@@ -78,7 +79,7 @@ const advance = (ms: number) =>
   })
 
 async function openReportFor(user: ReturnType<typeof setup>, search: string) {
-  const demo = screen.getByRole('complementary', { name: '시연용 컨트롤' })
+  const demo = openDemo()
   await user.click(within(demo).getByRole('button', { name: '예시 데이터 채우기' }))
   await user.click(screen.getByRole('button', { name: '다시 찾기' }))
   const input = screen.getByRole('searchbox', { name: '진단할 건물 주소' })

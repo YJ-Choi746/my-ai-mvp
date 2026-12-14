@@ -59,3 +59,24 @@ export const IconCopy = () => (
     <path d="M15.5 8.5V6.5a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2" />
   </svg>
 )
+
+/* 하단 메뉴바 아이콘 (Figma 하단 탐색 249:977) */
+export const IconHome = () => (
+  <svg {...base} width={22} height={22}>
+    <path d="M4 10.5 12 4l8 6.5V20h-5v-5.5H9V20H4z" />
+  </svg>
+)
+
+export const IconUserPlus = () => (
+  <svg {...base} width={22} height={22}>
+    <circle cx="10" cy="8" r="3.5" />
+    <path d="M3.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5M18.5 8v6M15.5 11h6" />
+  </svg>
+)
+
+export const IconSettings = () => (
+  <svg {...base} width={22} height={22}>
+    <circle cx="12" cy="12" r="3" />
+    <path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8" />
+  </svg>
+)

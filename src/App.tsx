@@ -1,28 +1,45 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { BottomNav, NAV_SOON, type NavTab } from './components/BottomNav'
 import { DemoPanel } from './components/DemoPanel'
 import { getAddress } from './mocks/addresses'
 import { DiagnoseError, diagnose } from './mocks/diagnose'
+import { sendResultNotification } from './mocks/notify'
 import { submitQuestion } from './mocks/question'
 import type { DiagnosisResult } from './mocks/types'
+import { buildNotifyMessage, type NotifyRecord } from './notify/rules'
 import { WAITLIST_EVENT, type SentQuestion } from './question/rules'
 import { AddressScreen } from './screens/AddressScreen'
+import { AuthModal } from './screens/AuthModal'
 import { ConditionScreen } from './screens/ConditionScreen'
 import { ERROR_TEXT, ErrorScreen } from './screens/ErrorScreen'
+import { ExploreScreen } from './screens/ExploreScreen'
+import { ExpertsScreen } from './screens/ExpertsScreen'
 import { LoadingScreen } from './screens/LoadingScreen'
+import { NotifyResultScreen } from './screens/NotifyResultScreen'
+import { NotifyScreen } from './screens/NotifyScreen'
 import { QuestionScreen, type QuestionEntry } from './screens/QuestionScreen'
 import { SentScreen } from './screens/SentScreen'
 import { ReportScreen } from './screens/ReportScreen'
+import { SettingsScreen } from './screens/SettingsScreen'
 import { SplashScreen } from './screens/SplashScreen'
 import { DemoProvider, useDemo } from './state/DemoContext'
 import { trackEvent } from './state/events'
 import { QuestionProvider, useQuestion } from './state/QuestionContext'
 import { useSingleFlight } from './state/useSingleFlight'
+import { TOAST_MS } from './report/view'
 
 /** 화면 전환은 상태 값으로 처리 (app-shell design 결정 2: 라우터 없음) */
-type Screen = 'splash' | 'conditions' | 'address' | 'diagnosis'
+type Screen = 'splash' | 'conditions' | 'address' | 'diagnosis' | 'explore' | 'experts' | 'settings'
+
 
 /** 리포트 위에 열리는 질문 흐름 (unknowns-and-question) */
-type ReportView = { kind: 'report' } | { kind: 'ask'; entry: QuestionEntry } | { kind: 'sent'; already: boolean }
+type ReportView =
+  | { kind: 'report' }
+  | { kind: 'ask'; entry: QuestionEntry }
+  | { kind: 'sent'; already: boolean }
+  /** 결과 알림톡 신청 / 발송 결과·알림함 (result-notification) */
+  | { kind: 'notify' }
+  | { kind: 'notified' }
 
 type Phase =
   | { kind: 'loading'; step: number }
@@ -42,8 +59,10 @@ export default function App() {
     <DemoProvider onSampleFilled={onSampleFilled}>
       <QuestionProvider>
         <div className={`app app--${screen}`}>
-          <Flow screen={screen} setScreen={setScreen} />
           <DemoPanel />
+          {/* 로그인 같은 작은 창이 아이폰 틀 안을 덮도록 맨 위에 둔다 */}
+          <div id="modal-root" className="modal-layer" />
+          <Flow screen={screen} setScreen={setScreen} />
         </div>
       </QuestionProvider>
     </DemoProvider>
@@ -79,6 +98,20 @@ function Flow({ screen, setScreen }: { screen: Screen; setScreen: (s: Screen) =>
   const question = useQuestion()
   const [phase, setPhase] = useState<Phase>({ kind: 'loading', step: 0 })
   const [view, setView] = useState<ReportView>({ kind: 'report' })
+  // 결과 알림톡 상태 (메모리에만, 가린 번호만 보관). 새 진단이면 초기화
+  const [notify, setNotify] = useState<NotifyRecord | null>(null)
+  // 내 계정 (시연용: 이메일만 메모리에, 비밀번호는 저장하지 않음) · 저장한 매물
+  const [account, setAccount] = useState<{ email: string } | null>(null)
+  const [savedIds, setSavedIds] = useState<string[]>([])
+  const [authOpen, setAuthOpen] = useState<null | 'save' | 'plain'>(null)
+  // 메뉴바 위 짧은 안내 (2초)
+  const [toast, setToast] = useState<{ id: number; text: string } | null>(null)
+  const showToast = useCallback((text: string) => setToast({ id: Date.now(), text }), [])
+  useEffect(() => {
+    if (!toast) return
+    const t = setTimeout(() => setToast(null), TOAST_MS)
+    return () => clearTimeout(t)
+  }, [toast])
 
   // 화면이 바뀌면 맨 위부터 보이게
   useEffect(() => {
@@ -97,6 +130,7 @@ function Flow({ screen, setScreen }: { screen: Screen; setScreen: (s: Screen) =>
     const id = ++runId.current
     // 새 진단 = 새 무료 질문 1개
     question.reset()
+    setNotify(null)
     setView({ kind: 'report' })
     setScreen('diagnosis')
     setPhase({ kind: 'loading', step: 0 })
@@ -126,10 +160,7 @@ function Flow({ screen, setScreen }: { screen: Screen; setScreen: (s: Screen) =>
 
   const [run, pending] = useSingleFlight(startDiagnosis)
 
-  const openReport = useCallback(
-    () => setPhase((p) => (p.kind === 'done' ? { ...p, opened: true } : p)),
-    [],
-  )
+  const openReport = useCallback(() => setPhase((p) => (p.kind === 'done' ? { ...p, opened: true } : p)), [])
 
   // 진단이 끝나도 자동으로 넘기지 않는다 — 사용자가 [리포트 보기] 를 눌러야 열림
 
@@ -143,6 +174,29 @@ function Flow({ screen, setScreen }: { screen: Screen; setScreen: (s: Screen) =>
     question.setSent(accepted)
     setView({ kind: 'sent', already: false })
   }
+
+  // 결과 알림톡: 보내고, 실패하면 사이트 알림함에 저장 (SCRUM-71)
+  const deliver = useCallback(
+    async (maskedPhone: string, marketing: boolean) => {
+      if (phase.kind !== 'done' || !draft.addressId) return
+      const address = getAddress(draft.addressId)
+      if (!address) return
+      const message = buildNotifyMessage(phase.result, address, draft.buildingType)
+      let status: NotifyRecord['status'] = 'sent'
+      try {
+        await sendResultNotification({ maskedPhone, message }, { fail: failNext })
+      } catch {
+        status = 'inbox'
+      }
+      setNotify({ maskedPhone, marketing, message, status, at: Date.now() })
+      setView({ kind: 'notified' })
+    },
+    [phase, draft.addressId, draft.buildingType, failNext],
+  )
+  const resendNotify = useCallback(async () => {
+    if (notify) await deliver(notify.maskedPhone, notify.marketing)
+  }, [notify, deliver])
+  const [resend, resending] = useSingleFlight(resendNotify)
 
   const waitlist = () => {
     if (question.waitlisted || !question.sent) return
@@ -163,65 +217,163 @@ function Flow({ screen, setScreen }: { screen: Screen; setScreen: (s: Screen) =>
     setScreen('address')
   }
 
-  switch (screen) {
-    case 'splash':
-      return <SplashScreen onStart={() => setScreen('conditions')} />
-    case 'conditions':
-      return <ConditionScreen onBack={() => setScreen('splash')} onNext={() => setScreen('address')} />
-    case 'address':
-      return <AddressScreen onBack={() => setScreen('conditions')} onStart={() => void run()} starting={pending} />
-    case 'diagnosis': {
-      const address = draft.addressId ? getAddress(draft.addressId) : undefined
-      if (phase.kind === 'error') {
+  const hasReport = phase.kind === 'done' && phase.opened
+  const saved = !!draft.addressId && savedIds.includes(draft.addressId)
+  const goMine = () => {
+    if (hasReport) {
+      setView({ kind: 'report' })
+      setScreen('diagnosis')
+    } else setScreen('address')
+  }
+  const saveProperty = () => {
+    if (!draft.addressId) return
+    if (!account) return setAuthOpen('save')
+    setSavedIds((ids) => (ids.includes(draft.addressId!) ? ids : [...ids, draft.addressId!]))
+    showToast('내 계정에 매물을 저장했어요')
+  }
+  const onLoggedIn = (email: string, opts: { signedUp: boolean }) => {
+    const intent = authOpen
+    setAccount({ email })
+    setAuthOpen(null)
+    if (intent === 'save' && draft.addressId) {
+      setSavedIds((ids) => (ids.includes(draft.addressId!) ? ids : [...ids, draft.addressId!]))
+      showToast(opts.signedUp ? '가입하고 매물을 저장했어요' : '로그인하고 매물을 저장했어요')
+    } else showToast(opts.signedUp ? '회원가입을 마쳤어요' : '로그인했어요')
+  }
+
+  // 하단 메뉴바: 탭 첫 화면·주소 화면·리포트 본문에서만 (진행 중인 흐름·입력 화면에서는 숨김)
+  const navTab: NavTab | null =
+    screen === 'explore'
+      ? 'explore'
+      : screen === 'experts'
+        ? 'experts'
+        : screen === 'settings'
+          ? 'settings'
+          : screen === 'address' || (screen === 'diagnosis' && hasReport && view.kind === 'report')
+            ? 'mine'
+            : null
+  const selectTab = (t: NavTab) => {
+    if (t === 'mine') goMine()
+    else setScreen(t)
+  }
+
+  return (
+    <>
+      {renderScreen()}
+      {navTab && <BottomNav active={navTab} onSelect={selectTab} toast={toast} />}
+      {authOpen && <AuthModal failNext={failNext} onClose={() => setAuthOpen(null)} onLoggedIn={onLoggedIn} />}
+    </>
+  )
+
+  function renderScreen() {
+    switch (screen) {
+      case 'explore':
         return (
-          <ErrorScreen
-            message={phase.message}
-            address={address}
-            onRetry={() => void run()}
-            retrying={pending}
-            onAnotherAddress={anotherAddress}
+          <ExploreScreen
+            onSearch={() => setScreen('address')}
+            onPick={(addressId) => {
+              setDraft({ addressId })
+              setScreen('address')
+            }}
           />
         )
-      }
-      if (phase.kind === 'done' && phase.opened && address) {
-        const backToReport = () => setView({ kind: 'report' })
-        if (view.kind === 'ask') {
-          return <QuestionScreen entry={view.entry} onClose={backToReport} onSubmit={sendQuestion} />
-        }
-        if (view.kind === 'sent' && question.sent) {
+      case 'experts':
+        return <ExpertsScreen onSoon={() => showToast(NAV_SOON)} />
+      case 'settings':
+        return (
+          <SettingsScreen
+            account={account}
+            onLogin={() => setAuthOpen('plain')}
+            onLogout={() => {
+              setAccount(null)
+              setSavedIds([])
+              showToast('로그아웃했어요')
+            }}
+            onSoon={() => showToast(NAV_SOON)}
+          />
+        )
+      case 'splash':
+        return <SplashScreen onStart={() => setScreen('conditions')} />
+      case 'conditions':
+        return <ConditionScreen onBack={() => setScreen('splash')} onNext={() => setScreen('address')} />
+      case 'address':
+        return <AddressScreen onBack={() => setScreen('conditions')} onStart={() => void run()} starting={pending} />
+      case 'diagnosis': {
+        const address = draft.addressId ? getAddress(draft.addressId) : undefined
+        if (phase.kind === 'error') {
           return (
-            <SentScreen
-              sent={question.sent}
-              already={view.already}
+            <ErrorScreen
+              message={phase.message}
+              address={address}
+              onRetry={() => void run()}
+              retrying={pending}
+              onAnotherAddress={anotherAddress}
+            />
+          )
+        }
+        if (phase.kind === 'done' && phase.opened && address) {
+          const backToReport = () => setView({ kind: 'report' })
+          if (view.kind === 'notify') {
+            return (
+              <NotifyScreen
+                addressLabel={`${address.road} (${address.buildingName})`}
+                onClose={backToReport}
+                onSubmit={deliver}
+              />
+            )
+          }
+          if (view.kind === 'notified' && notify) {
+            return (
+              <NotifyResultScreen
+                record={notify}
+                onResend={() => void resend()}
+                resending={resending}
+                onClose={backToReport}
+              />
+            )
+          }
+          if (view.kind === 'ask') {
+            return <QuestionScreen entry={view.entry} onClose={backToReport} onSubmit={sendQuestion} />
+          }
+          if (view.kind === 'sent' && question.sent) {
+            return (
+              <SentScreen
+                sent={question.sent}
+                already={view.already}
+                result={phase.result}
+                answerArrived={question.answerArrived}
+                waitlisted={question.waitlisted}
+                onWaitlist={waitlist}
+                onClose={backToReport}
+              />
+            )
+          }
+          return (
+            <ReportScreen
               result={phase.result}
-              answerArrived={question.answerArrived}
-              waitlisted={question.waitlisted}
-              onWaitlist={waitlist}
-              onClose={backToReport}
+              address={address}
+              buildingType={draft.buildingType}
+              dealType={draft.dealType}
+              onRegenerate={() => void run()}
+              regenerating={pending}
+              onAnotherAddress={anotherAddress}
+              onAsk={ask}
+              notify={notify ? { status: notify.status, maskedPhone: notify.maskedPhone } : null}
+              onNotify={() => setView({ kind: notify ? 'notified' : 'notify' })}
+            saved={saved}
+            onSave={saveProperty}
             />
           )
         }
         return (
-          <ReportScreen
-            result={phase.result}
-            address={address}
-            buildingType={draft.buildingType}
-            dealType={draft.dealType}
-            onRegenerate={() => void run()}
-            regenerating={pending}
-            onAnotherAddress={anotherAddress}
-            onAsk={ask}
+          <LoadingScreen
+            current={phase.kind === 'loading' ? phase.step : 0}
+            done={phase.kind === 'done'}
+            onOpenReport={openReport}
+            onCancel={cancelDiagnosis}
           />
         )
       }
-      return (
-        <LoadingScreen
-          current={phase.kind === 'loading' ? phase.step : 0}
-          done={phase.kind === 'done'}
-          onOpenReport={openReport}
-          onCancel={cancelDiagnosis}
-        />
-      )
     }
   }
 }

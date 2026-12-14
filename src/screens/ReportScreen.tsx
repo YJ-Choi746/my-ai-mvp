@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useMemo, useState } from 'react'
 import { IconCopy } from '../components/Icons'
 import { ActionButton } from '../components/States'
 import { reloadRiskItem } from '../mocks/diagnose'
+import { NOTIFY_CARD_TEXT, NOTIFY_CARD_TITLE, NOTIFY_CTA } from '../notify/rules'
 import type { Address, BuildingType, Comp, DiagnosisResult, RiskItem, Source } from '../mocks/types'
 import type { QuestionEntry } from './QuestionScreen'
 import {
@@ -44,6 +45,10 @@ export function ReportScreen({
   regenerating,
   onAnotherAddress,
   onAsk,
+  notify,
+  onNotify,
+  saved,
+  onSave,
 }: {
   result: DiagnosisResult
   address: Address
@@ -54,6 +59,13 @@ export function ReportScreen({
   onAnotherAddress: () => void
   /** 질문 화면 열기 (미확인 항목 · 매니저 버튼 · 전문가 상담) */
   onAsk: (entry: QuestionEntry) => void
+  /** 결과 알림톡 상태 (result-notification) */
+  notify: { status: 'sent' | 'inbox'; maskedPhone: string } | null
+  /** 신청 화면 또는 (보냈으면) 결과·알림함 열기 */
+  onNotify: () => void
+  /** 내 계정에 저장했는지 (Figma 리포트 하단 [내 계정에 매물 저장]) */
+  saved: boolean
+  onSave: () => void
 }) {
   // [다시 불러오기] 로 성공한 리스크 항목 (data-shortage "일부 자료를 못 불러온 항목")
   const [reloaded, setReloaded] = useState<Record<string, RiskItem>>({})
@@ -300,6 +312,27 @@ export function ReportScreen({
           </ol>
         </section>
 
+        {/* 결과 알림톡 (US-07) */}
+        <section className="card card--group report__section notify-card" aria-labelledby="notify-title">
+          <h2 id="notify-title" className="report__h2">
+            {NOTIFY_CARD_TITLE}
+          </h2>
+          {notify ? (
+            <p className="text-secondary" style={{ margin: 0 }}>
+              {notify.status === 'sent'
+                ? `보냄 · ${notify.maskedPhone}`
+                : `알림톡을 보내지 못해 사이트 알림함에 저장했어요 · ${notify.maskedPhone}`}
+            </p>
+          ) : (
+            <p className="text-secondary" style={{ margin: 0 }}>
+              {NOTIFY_CARD_TEXT}
+            </p>
+          )}
+          <ActionButton variant="secondary" className="btn--compact" onClick={onNotify}>
+            {notify ? (notify.status === 'sent' ? '메시지 다시 보기' : '알림함 보기') : NOTIFY_CTA}
+          </ActionButton>
+        </section>
+
         {/* 이 진단이 모르는 것 — 고지 위 (US-04) */}
         {result.unknowns.length > 0 && (
           <section className="card card--group report__section" aria-labelledby="unknown-title">
@@ -330,11 +363,16 @@ export function ReportScreen({
           </p>
         </footer>
 
-        <div className="sheet__footer report__actions">
-          <ActionButton variant="secondary" onClick={onAnotherAddress}>
+        <div className="sheet__footer report__footer">
+          <div className="report__actions">
+            <ActionButton variant="secondary" disabled={saved} onClick={onSave}>
+              {saved ? '저장한 매물' : '내 계정에 매물 저장'}
+            </ActionButton>
+            <ActionButton onClick={() => onAsk({ label: null, type: null })}>전문가 상담</ActionButton>
+          </div>
+          <ActionButton variant="ghost" onClick={onAnotherAddress}>
             다른 건물 진단하기
           </ActionButton>
-          <ActionButton onClick={() => onAsk({ label: null, type: null })}>전문가 상담</ActionButton>
         </div>
 
         {/* 하단 고정: 참고 정보 고지 + 토스트 */}

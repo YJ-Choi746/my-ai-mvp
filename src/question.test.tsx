@@ -19,6 +19,7 @@ import {
 } from './question/rules'
 import { DISCLAIMER } from './report/view'
 import { getEvents, resetEvents, trackEvent } from './state/events'
+import { demo } from './test/demo'
 
 /** 이 진단이 모르는 것 + 전문가 질문 (unknowns-and-question) */
 
@@ -90,7 +91,6 @@ const advance = (ms: number) =>
   act(async () => {
     await vi.advanceTimersByTimeAsync(ms)
   })
-const demo = () => screen.getByRole('complementary', { name: '시연용 컨트롤' })
 
 async function openReport(user: User, search?: string) {
   await user.click(within(demo()).getByRole('button', { name: '예시 데이터 채우기' }))

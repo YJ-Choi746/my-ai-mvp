@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App, { DIAGNOSIS_TIMEOUT_MS } from './App'
 import * as diagnoseModule from './mocks/diagnose'
 import { DISCLAIMER } from './report/view'
+import { demo } from './test/demo'
 
 /** 진단 로딩 · 리포트 · 실패 (diagnosis-report) */
 
@@ -18,7 +19,6 @@ const advance = (ms: number) =>
     await vi.advanceTimersByTimeAsync(ms)
   })
 
-const demo = () => screen.getByRole('complementary', { name: '시연용 컨트롤' })
 
 /** 예시 데이터(시나리오 ①) 또는 검색어로 주소를 골라 진단 시작 */
 async function startWith(user: ReturnType<typeof setup>, search?: string) {

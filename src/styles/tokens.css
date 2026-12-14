@@ -32,6 +32,9 @@
   --signal-hold: #696969;
   --signal-hold-bg: #f5f6f4;
 
+  /* 알림톡 미리보기 (카카오톡 대화방 배경 흉내, 미리보기 전용) */
+  --talk-bg: #abc1d1;
+
   /* 오류 */
   --error: #b42318;
 
