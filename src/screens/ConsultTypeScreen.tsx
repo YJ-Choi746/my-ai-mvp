@@ -36,7 +36,7 @@ export function ConsultTypeScreen({
         </ActionButton>
       }
     >
-      <fieldset className="field">
+      <fieldset className="field consult-type">
         <legend className="field__label">어떤 상담이 필요하세요?</legend>
         <div className="type-list">
           {CONSULT_TYPES.map((t) => (
@@ -56,7 +56,7 @@ export function ConsultTypeScreen({
           ))}
         </div>
       </fieldset>
-      <p className="caption" style={{ margin: 0 }}>
+      <p className="caption" style={{ margin: 0, textAlign: 'center' }}>
         고른 분야와 관련 항목은 예약의 추가 질문에 미리 적어 둘게요. 상담 금액은 다음 화면에서 골라요.
       </p>
     </SheetScreen>

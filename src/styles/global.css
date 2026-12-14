@@ -2153,7 +2153,8 @@ select {
 .consult-prices { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--space-2); }
 .consult-prices li { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-2); font-size: 14px; color: var(--text-secondary); }
 .consult-prices strong { font-size: 18px; color: var(--text-primary); white-space: nowrap; }
-.consult-review, .consult-card--pale { background: var(--brand-yellow-pale); }
+.consult-card--pale { background: var(--brand-yellow-pale); }
+.consult-review { background: var(--bg-group); }
 .plan-row { flex: 1; }
 .plan-row__price { float: right; }
 .slot-row .slot { font-size: 13px; padding: 0 4px; }
@@ -2197,3 +2198,6 @@ select {
 .error-reason { margin: 0; font-size: 15px; line-height: 1.55; color: var(--text-primary); }
 
 .type-option__count { font-weight: 400; font-size: 13px; color: var(--text-secondary); }
+
+/* 분야 고르기: 질문과 보기 사이를 넉넉히 */
+.consult-type legend { margin-bottom: var(--space-4); }
