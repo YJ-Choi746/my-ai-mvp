@@ -5,3 +5,12 @@ dist
 
 # 참고 자료(PRD·리뷰·아이콘) — 로컬 전용, 저장소에 올리지 않음
 references/
+
+# 민감 키·환경 변수 — 절대 커밋하지 않음 (예시 파일만 허용)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.vercel
+.claude/settings.local.json
